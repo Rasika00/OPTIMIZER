@@ -127,8 +127,10 @@ public static class BackgroundProcessTargets
         "FACEITService",
         "faceit",
 
-        // OPTIMIZER itself
+        // OPTIMIZER itself and Magpie FSR upscaler sidecar
         "OPTIMIZER",
+        "Magpie",
+        "TouchHelper",
     };
 
     /// <summary>

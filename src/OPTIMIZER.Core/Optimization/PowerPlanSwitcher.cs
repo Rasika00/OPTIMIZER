@@ -20,13 +20,14 @@ public class PowerPlanSwitcher : IOptimization, IWriteAheadJournaledOptimization
 {
     private static readonly Guid HighPerformanceGuid = new("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c");
     private static readonly Guid BalancedGuid = new("381b4222-f694-41f0-9685-ff5bb260df2e");
+    private static readonly Guid BestPerformanceOverlayGuid = new("ded574b5-45a0-4f42-8737-46345c09c238");
 
     public const string OptimizationId = "Ultimate Performance Power Plan";
 
     private readonly ILogger _logger = SettingsManager.Logger;
 
     public string Name => OptimizationId;
-    public string Description => "Switches from Balanced to the High Performance power plan during a game";
+    public string Description => "Switches from Balanced to High Performance (or Best Performance Power Mode on Modern Standby laptops)";
     public bool IsApplied { get; private set; }
     public bool IsAvailable => true;
 
@@ -36,12 +37,19 @@ public class PowerPlanSwitcher : IOptimization, IWriteAheadJournaledOptimization
     // The active plan when CanApply() allowed the switch, Guid.Empty when it did not.
     private Guid _planToLeave = Guid.Empty;
 
+    // Modern Standby Power Mode overlay state (used when Windows has only Balanced and no High Performance scheme).
+    private bool _usingOverlay;
+    private Guid _overlayToLeave = Guid.Empty;
+    private Guid _originalOverlayGuid = Guid.Empty;
+
     // Seams so apply and revert can be tested without powercfg or the real power scheme.
     internal Func<string, (bool success, string output)> Powercfg { get; init; } = RunPowercfgSync;
     internal Func<Guid, uint> SetActiveScheme { get; init; } = SetActiveSchemeNative;
     internal Func<Guid> GetActiveScheme { get; init; } = () => SystemStateSnapshot.Capture().OriginalPowerPlan;
     internal Func<Guid, bool> SchemeExists { get; init; } = SchemeExistsNative;
     internal Func<bool> IsDualCcdX3D { get; init; } = () => HybridCpuDetector.DetectTopology().VCacheCcdIndex != null;
+    internal Func<(bool supported, Guid activeOverlay)> GetActiveOverlay { get; init; } = GetActiveOverlayNative;
+    internal Func<Guid, uint> SetActiveOverlay { get; init; } = SetActiveOverlayNative;
 
     // ── IOptimization ─────────────────────────────────────────────────────────
 
@@ -79,6 +87,9 @@ public class PowerPlanSwitcher : IOptimization, IWriteAheadJournaledOptimization
     public bool CanApply(SystemContext context)
     {
         _planToLeave = Guid.Empty;
+        _usingOverlay = false;
+        _overlayToLeave = Guid.Empty;
+
         var active = context.Snapshot.OriginalPowerPlan != Guid.Empty
             ? context.Snapshot.OriginalPowerPlan
             : GetActiveScheme();
@@ -93,7 +104,19 @@ public class PowerPlanSwitcher : IOptimization, IWriteAheadJournaledOptimization
 
         if (!SchemeExists(HighPerformanceGuid))
         {
-            _logger.Information("[PowerPlanSwitcher] Windows has no High Performance plan; leaving Balanced active");
+            var (overlaySupported, currentOverlay) = GetActiveOverlay();
+            if (overlaySupported && currentOverlay != BestPerformanceOverlayGuid)
+            {
+                _usingOverlay = true;
+                _overlayToLeave = currentOverlay;
+                _planToLeave = active;
+                return true;
+            }
+
+            _logger.Information(
+                overlaySupported
+                    ? "[PowerPlanSwitcher] Modern Standby Power Mode is already Best Performance; leaving as-is"
+                    : "[PowerPlanSwitcher] Windows has no High Performance plan; leaving Balanced active");
             return false;
         }
 
@@ -123,6 +146,43 @@ public class PowerPlanSwitcher : IOptimization, IWriteAheadJournaledOptimization
 
         try
         {
+            if (_usingOverlay)
+            {
+                var overlaySerialized = JsonSerializer.Serialize(new
+                {
+                    originalPlanGuid = _planToLeave.ToString(),
+                    originalOverlayGuid = _overlayToLeave.ToString(),
+                    targetOverlayGuid = BestPerformanceOverlayGuid.ToString()
+                });
+                recorder.BeforeChange(overlaySerialized);
+
+                uint overlayResult = SetActiveOverlay(BestPerformanceOverlayGuid);
+                if (overlayResult != 0)
+                {
+                    _logger.Error(
+                        "[PowerPlanSwitcher] Failed to activate Best Performance Power Mode overlay (error {ErrorCode})", overlayResult);
+                    return Fail($"PowerSetActiveOverlayScheme failed with error {overlayResult}");
+                }
+
+                _originalOverlayGuid = _overlayToLeave;
+                _originalPlanGuid = _planToLeave;
+                IsApplied = true;
+                _logger.Information(
+                    "[PowerPlanSwitcher] Switched Modern Standby Power Mode overlay from {OriginalOverlay} to Best Performance",
+                    _originalOverlayGuid);
+
+                var overlayApplied = JsonSerializer.Serialize(new
+                {
+                    activatedOverlayGuid = BestPerformanceOverlayGuid.ToString()
+                });
+
+                return new OptimizationResult(
+                    Name: OptimizationId,
+                    OriginalValue: overlaySerialized,
+                    AppliedValue: overlayApplied,
+                    State: OptimizationState.Applied);
+            }
+
             var serialized = JsonSerializer.Serialize(new
             {
                 originalPlanGuid = _planToLeave.ToString(),
@@ -168,6 +228,29 @@ public class PowerPlanSwitcher : IOptimization, IWriteAheadJournaledOptimization
     {
         try
         {
+            if (_usingOverlay)
+            {
+                uint overlayResult = SetActiveOverlay(_originalOverlayGuid);
+                _usingOverlay = false;
+                IsApplied = false;
+
+                if (overlayResult != 0)
+                {
+                    _logger.Error(
+                        "[PowerPlanSwitcher] Failed to restore Power Mode overlay {OriginalOverlay} (error {ErrorCode})",
+                        _originalOverlayGuid, overlayResult);
+                    return RevertFail($"Failed to restore Power Mode overlay (error {overlayResult})");
+                }
+
+                _logger.Information(
+                    "[PowerPlanSwitcher] Restored Modern Standby Power Mode overlay {OriginalOverlay}",
+                    _originalOverlayGuid);
+                _originalOverlayGuid = Guid.Empty;
+                _originalPlanGuid = Guid.Empty;
+                return new OptimizationResult(
+                    OptimizationId, string.Empty, string.Empty, OptimizationState.Reverted);
+            }
+
             if (_originalPlanGuid == Guid.Empty)
             {
                 _logger.Warning(
@@ -402,6 +485,38 @@ public class PowerPlanSwitcher : IOptimization, IWriteAheadJournaledOptimization
 
     private static uint SetActiveSchemeNative(Guid scheme) =>
         NativeInterop.PowerSetActiveScheme(IntPtr.Zero, ref scheme);
+
+    [DllImport("powrprof.dll", EntryPoint = "PowerGetActualOverlayScheme")]
+    private static extern uint PowerGetActualOverlayScheme(out Guid actualOverlayGuid);
+
+    [DllImport("powrprof.dll", EntryPoint = "PowerSetActiveOverlayScheme")]
+    private static extern uint PowerSetActiveOverlayScheme(Guid overlaySchemeGuid);
+
+    private static (bool supported, Guid activeOverlay) GetActiveOverlayNative()
+    {
+        try
+        {
+            return PowerGetActualOverlayScheme(out var active) == 0
+                ? (true, active)
+                : (false, Guid.Empty);
+        }
+        catch
+        {
+            return (false, Guid.Empty);
+        }
+    }
+
+    private static uint SetActiveOverlayNative(Guid overlay)
+    {
+        try
+        {
+            return PowerSetActiveOverlayScheme(overlay);
+        }
+        catch
+        {
+            return 1;
+        }
+    }
 
     // ── Result helpers ────────────────────────────────────────────────────────
 

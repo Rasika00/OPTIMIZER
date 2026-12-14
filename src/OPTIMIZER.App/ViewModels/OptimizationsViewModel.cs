@@ -1,4 +1,8 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using OPTIMIZER.App.Services;
 using OPTIMIZER.Core.Config;
 using OPTIMIZER.Core.Optimization;
@@ -141,6 +145,35 @@ public sealed partial class OptimizationsViewModel : ObservableObject
         catch
         {
             // Logged internally by SettingsManager
+        }
+    }
+
+    [RelayCommand]
+    private void OpenMagpieUi()
+    {
+        var magpie = _services.MagpieUpscaler ?? new MagpieUpscalerOptimization();
+        if (!magpie.IsAvailable)
+        {
+            MessageBox.Show(
+                $"Magpie.exe was not found at:\n{magpie.MagpieExecutablePath}",
+                "OPTIMIZER — Magpie Sidecar",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = magpie.MagpieExecutablePath,
+                WorkingDirectory = Path.GetDirectoryName(magpie.MagpieExecutablePath) ?? string.Empty,
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+            // Non-fatal
         }
     }
 }

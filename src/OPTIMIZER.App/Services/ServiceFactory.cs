@@ -123,8 +123,10 @@ public static class ServiceFactory
 
         var store = new KnownGamesStore();
 
+        // Keep dpcMonitor null during gameplay so OPTIMIZER does zero 500ms PDH counter polling
+        // and zero CSV disk writes while a game is running.
         services.Orchestrator = new DetectionOrchestrator(
-            services.Detector, services.Engine, store, scanners, services.ProfileMgr, services.DpcMon, services.HardwareScan);
+            services.Detector, services.Engine, store, scanners, services.ProfileMgr, dpcMonitor: null, services.HardwareScan);
 
         // Performance and network monitors
         services.PerfMon = new SystemPerformanceMonitor();

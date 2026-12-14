@@ -73,6 +73,16 @@ public class ProcessPriorityBoosterTests
     }
 
     [Fact]
+    public void CanApply_WithNoGameProcess_ReturnsFalseSoQuickBoostDoesNotBlockRealGame()
+    {
+        var booster = new ProcessPriorityBooster { Processes = _processes };
+        var profile = new GameProfile { Id = "default", GameName = "Quick Boost", ProcessId = 0 };
+
+        Assert.False(booster.CanApply(new SystemContext { Profile = profile, Snapshot = new SystemStateSnapshot() }));
+        Assert.False(booster.IsApplied);
+    }
+
+    [Fact]
     public void NoGameProcess_IsANoOpWithNothingJournaled()
     {
         var booster = NewBooster(processId: 0);

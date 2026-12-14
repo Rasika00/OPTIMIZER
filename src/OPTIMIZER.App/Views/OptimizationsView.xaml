@@ -124,9 +124,16 @@
                                    FontSize="16"
                                    FontWeight="Bold"
                                    VerticalAlignment="Center" />
-                        <Border CornerRadius="6" Padding="10,4" HorizontalAlignment="Right" Background="{StaticResource AccentCyanSoftBrush}">
-                            <TextBlock Text="{Binding MagpieBinaryStatus}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
-                        </Border>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Border CornerRadius="6" Padding="10,4" Margin="0,0,10,0" Background="{StaticResource AccentCyanSoftBrush}" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding MagpieBinaryStatus}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
+                            </Border>
+                            <Button Style="{StaticResource SecondaryButtonStyle}"
+                                    Content="Open Magpie UI"
+                                    Command="{Binding OpenMagpieUiCommand}"
+                                    Padding="12,5"
+                                    FontSize="12" />
+                        </StackPanel>
                     </DockPanel>
 
                     <TextBlock Text="{Binding MagpieBinaryPath}"

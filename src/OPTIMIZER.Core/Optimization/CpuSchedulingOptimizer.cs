@@ -96,69 +96,7 @@ public class CpuSchedulingOptimizer : IOptimization
             }
 
             // ── Game process: P-core affinity + HighQoS ───────────────────────
-            _gamePid = profile.ProcessId;
-
-            if (_gamePid > 0 && (_steerCpuSets || _setQos))
-            {
-                try
-                {
-                    using var gameProc = Process.GetProcessById(_gamePid);
-                    var hGame = NativeInterop.OpenProcess(
-                        NativeInterop.PROCESS_SET_INFORMATION | NativeInterop.PROCESS_QUERY_LIMITED_INFORMATION,
-                        false, _gamePid);
-
-                    if (hGame != IntPtr.Zero)
-                    {
-                        try
-                        {
-                            // CPU Set assignment (hybrid only)
-                            if (_steerCpuSets && _isHybrid && _hasCpuSetMasksApi)
-                            {
-                                // Use reserved cores if active, otherwise all P-cores
-                                var gameMasks = _hasReservedCores && _reservedMasks?.Length > 0
-                                    ? _reservedMasks
-                                    : _pCoreMasks;
-
-                                if (gameMasks != null && gameMasks.Length > 0 &&
-                                    NativeInterop.SetProcessDefaultCpuSetMasks(
-                                        hGame, gameMasks, (ushort)gameMasks.Length))
-                                {
-                                    _gameCpuSetApplied = true;
-                                    _logger.Information(
-                                        "[CpuSchedulingOptimizer] Game (PID {Pid}) → {Type} CPU Sets ({Count} groups)",
-                                        _gamePid,
-                                        _hasReservedCores ? "reserved P-core" : "P-core",
-                                        gameMasks.Length);
-                                }
-                                else if (gameMasks?.Length > 0)
-                                {
-                                    _logger.Warning(
-                                        "[CpuSchedulingOptimizer] SetProcessDefaultCpuSetMasks failed for game (error {Err})",
-                                        Marshal.GetLastWin32Error());
-                                }
-                            }
-
-                            // HighQoS: disable power throttling. Only record applied if the call
-                            // actually succeeded, so revert doesn't touch a process we never changed.
-                            if (_setQos && ApplyPowerThrottling(hGame, disableThrottling: true))
-                            {
-                                _gameHighQosApplied = true;
-                                _logger.Information(
-                                    "[CpuSchedulingOptimizer] Game (PID {Pid}) → HighQoS (power throttling disabled)",
-                                    _gamePid);
-                            }
-                        }
-                        finally
-                        {
-                            NativeInterop.CloseHandle(hGame);
-                        }
-                    }
-                }
-                catch (ArgumentException)
-                {
-                    _logger.Warning("[CpuSchedulingOptimizer] Game process {Pid} not found", _gamePid);
-                }
-            }
+            ApplyToGameProcess(profile);
 
             // ── Background processes: E-core affinity + EcoQoS ────────────────
             if (_steerCpuSets || _setQos)
@@ -182,6 +120,79 @@ public class CpuSchedulingOptimizer : IOptimization
         {
             _logger.Error(ex, "[CpuSchedulingOptimizer] Apply failed");
             return Task.FromResult(false);
+        }
+    }
+
+    /// <summary>
+    /// Applies HighQoS (disables power throttling) and P-core CPU Set affinity to a newly launched
+    /// game process. Safe to call when a game joins an already-active Quick Boost session where
+    /// <see cref="ApplyAsync"/> originally ran with PID 0.
+    /// </summary>
+    internal void ApplyToGameProcess(GameProfile profile)
+    {
+        if (profile.ProcessId <= 0 || (_gamePid > 0 && _gamePid == profile.ProcessId))
+            return;
+
+        if (!_steerCpuSets && !_setQos)
+            (_steerCpuSets, _setQos) = Decide(profile, _hasReservedCores);
+
+        if (!_steerCpuSets && !_setQos)
+            return;
+
+        _gamePid = profile.ProcessId;
+        try
+        {
+            using var gameProc = Process.GetProcessById(_gamePid);
+            var hGame = NativeInterop.OpenProcess(
+                NativeInterop.PROCESS_SET_INFORMATION | NativeInterop.PROCESS_QUERY_LIMITED_INFORMATION,
+                false, _gamePid);
+
+            if (hGame != IntPtr.Zero)
+            {
+                try
+                {
+                    if (_steerCpuSets && _isHybrid && _hasCpuSetMasksApi)
+                    {
+                        var gameMasks = _hasReservedCores && _reservedMasks?.Length > 0
+                            ? _reservedMasks
+                            : _pCoreMasks;
+
+                        if (gameMasks != null && gameMasks.Length > 0 &&
+                            NativeInterop.SetProcessDefaultCpuSetMasks(
+                                hGame, gameMasks, (ushort)gameMasks.Length))
+                        {
+                            _gameCpuSetApplied = true;
+                            _logger.Information(
+                                "[CpuSchedulingOptimizer] Game (PID {Pid}) → {Type} CPU Sets ({Count} groups)",
+                                _gamePid,
+                                _hasReservedCores ? "reserved P-core" : "P-core",
+                                gameMasks.Length);
+                        }
+                        else if (gameMasks?.Length > 0)
+                        {
+                            _logger.Warning(
+                                "[CpuSchedulingOptimizer] SetProcessDefaultCpuSetMasks failed for game (error {Err})",
+                                Marshal.GetLastWin32Error());
+                        }
+                    }
+
+                    if (_setQos && ApplyPowerThrottling(hGame, disableThrottling: true))
+                    {
+                        _gameHighQosApplied = true;
+                        _logger.Information(
+                            "[CpuSchedulingOptimizer] Game (PID {Pid}) → HighQoS (power throttling disabled)",
+                            _gamePid);
+                    }
+                }
+                finally
+                {
+                    NativeInterop.CloseHandle(hGame);
+                }
+            }
+        }
+        catch (ArgumentException)
+        {
+            _logger.Warning("[CpuSchedulingOptimizer] Game process {Pid} not found", _gamePid);
         }
     }
 

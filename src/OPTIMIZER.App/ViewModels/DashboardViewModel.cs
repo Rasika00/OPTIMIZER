@@ -81,8 +81,18 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
     {
         _services = services;
 
-        _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-        _pollTimer.Tick += (_, _) => RefreshState();
+        // Poll gently only while idle and visible; while a game is active, polling stops completely
+        // so OPTIMIZER uses ~0% CPU and does zero disk/process enumeration during gameplay.
+        _pollTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _pollTimer.Tick += (_, _) =>
+        {
+            var win = Application.Current?.MainWindow;
+            if (win is { IsVisible: true, WindowState: not WindowState.Minimized } &&
+                !(_services.Orchestrator?.IsOptimizing ?? false))
+            {
+                RefreshState();
+            }
+        };
 
         if (_services.PerfMon != null)
         {
@@ -184,7 +194,15 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 
     private void OnEngineChanged(object? sender, EventArgs e)
     {
-        Application.Current?.Dispatcher.InvokeAsync(RefreshState);
+        Application.Current?.Dispatcher.InvokeAsync(() =>
+        {
+            if (_disposed) return;
+            if (_services.Orchestrator?.IsOptimizing == true)
+                _pollTimer.Stop();
+            else
+                _pollTimer.Start();
+            RefreshState();
+        });
     }
 
     private void OnPerformanceSample(object? sender, PerformanceSample sample)
@@ -243,9 +261,10 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 
             ActiveBoostsSummary = $"{appliedCount} / {optimizations.Length}";
 
-            // Magpie sidecar status
+            // Magpie sidecar status (avoid Process.GetProcessesByName enumeration on every poll while optimizing)
             var magpie = _services.MagpieUpscaler;
-            var magpieRunning = MagpieUpscalerOptimization.IsRunning();
+            var magpieRunning = (magpie?.IsApplied == true) ||
+                                (!(_services.Orchestrator?.IsOptimizing ?? false) && MagpieUpscalerOptimization.IsRunning());
             if (magpieRunning)
             {
                 MagpieStatusText = "Running";

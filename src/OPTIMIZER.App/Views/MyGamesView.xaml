@@ -4,11 +4,12 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <!-- Action Bar: Search + Count + Add Game (.exe) -->
-        <Grid Margin="0,0,0,18">
+        <Grid Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MaxWidth="360" />
                 <ColumnDefinition Width="Auto" />
@@ -56,8 +57,24 @@
             </Button>
         </Grid>
 
-        <!-- Empty State -->
+        <!-- Magpie FSR Quick Usage Banner -->
         <Border Grid.Row="1"
+                Background="{StaticResource AccentCyanSoftBrush}"
+                BorderBrush="{StaticResource AccentCyanBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="12,8"
+                Margin="0,0,0,16">
+            <TextBlock FontSize="12" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap">
+                <Run Text="Magpie FSR Tip: " FontWeight="Bold" Foreground="{StaticResource AccentCyanBrush}" />
+                <Run Text="Turn Magpie FSR Upscaling ON for your game below, set your game to Windowed mode at a lower resolution (e.g. 1280×720), then press " />
+                <Run Text="Shift + Alt + A" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
+                <Run Text=" in-game to upscale to full screen with AMD FSR." />
+            </TextBlock>
+        </Border>
+
+        <!-- Empty State -->
+        <Border Grid.Row="2"
                 Style="{StaticResource CardBorderStyle}"
                 Visibility="{Binding HasNoGames, Converter={StaticResource BoolToVis}}"
                 VerticalAlignment="Center"
@@ -87,7 +104,7 @@
         </Border>
 
         <!-- Games Card Grid -->
-        <ScrollViewer Grid.Row="1"
+        <ScrollViewer Grid.Row="2"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
                       Visibility="{Binding HasNoGames, Converter={StaticResource InverseBoolToVis}}">

@@ -36,6 +36,7 @@ public class PowerPlanSwitcherTests
         GetActiveScheme = () => _power.Active,
         SchemeExists = plan => _power.Exists(plan),
         IsDualCcdX3D = () => _dualCcdX3D,
+        GetActiveOverlay = () => (false, Guid.Empty),
     };
 
     private static SystemContext Context(Guid activePlan) => new()
@@ -127,6 +128,33 @@ public class PowerPlanSwitcherTests
 
         Assert.False(switcher.CanApply(Context(Balanced)));
         Assert.Empty(_power.Activations);
+    }
+
+    [Fact]
+    public void WithoutAHighPerformancePlan_SwitchesModernStandbyOverlayAndRestores()
+    {
+        _power = new FakePowerScheme(Balanced);
+        var currentOverlay = Guid.Empty;
+        var bestPerf = new Guid("ded574b5-45a0-4f42-8737-46345c09c238");
+
+        var switcher = new PowerPlanSwitcher
+        {
+            SetActiveScheme = plan => _power.SetActive(plan),
+            GetActiveScheme = () => _power.Active,
+            SchemeExists = plan => _power.Exists(plan),
+            IsDualCcdX3D = () => false,
+            GetActiveOverlay = () => (true, currentOverlay),
+            SetActiveOverlay = g => { currentOverlay = g; return 0; }
+        };
+
+        Assert.True(switcher.CanApply(Context(Balanced)));
+        Assert.Equal(OptimizationState.Applied, switcher.Apply().State);
+        Assert.Equal(bestPerf, currentOverlay);
+        Assert.True(switcher.IsApplied);
+
+        Assert.Equal(OptimizationState.Reverted, switcher.Revert().State);
+        Assert.Equal(Guid.Empty, currentOverlay);
+        Assert.False(switcher.IsApplied);
     }
 
     [Fact]

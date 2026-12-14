@@ -88,6 +88,11 @@ public class ProcessPriorityBooster : IOptimization, IWriteAheadJournaledOptimiz
     public bool CanApply(SystemContext context)
     {
         _context = context;
+        if (context.Profile.ProcessId <= 0 && !context.Profile.RequiresIfeoFallback)
+        {
+            _logger.Information("[ProcessPriorityBooster] Skipped until a game process is running (PID: 0)");
+            return false;
+        }
         return true;
     }
 

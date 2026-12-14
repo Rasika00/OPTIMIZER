@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using OPTIMIZER.Core.Config;
 using OPTIMIZER.Core.Profiles;
 using OPTIMIZER.Core.System;
@@ -108,6 +110,9 @@ public class MagpieUpscalerOptimization : IOptimization
             var settings = SafeLoadSettings();
             var launchMinimized = settings.MagpieLaunchMinimized;
 
+            // Ensure Magpie's default profile uses AMD FSR + 3D Game Mode if still on out-of-the-box defaults.
+            TryConfigureMagpieFsrDefaults();
+
             _logger.Information("[MagpieUpscaler] Launching Magpie from {Path} (minimized={Minimized})",
                 exePath, launchMinimized);
 
@@ -191,6 +196,67 @@ public class MagpieUpscalerOptimization : IOptimization
         catch
         {
             return new AppSettings();
+        }
+    }
+
+    /// <summary>
+    /// If Magpie's v5 config exists and its default profile is still on out-of-the-box Lanczos
+    /// with 3D Game Mode disabled, switches it to AMD FSR + 3D Game Mode for lower latency and
+    /// smoother frame pacing in 3D games. Best-effort and never throws.
+    /// </summary>
+    private void TryConfigureMagpieFsrDefaults()
+    {
+        try
+        {
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrWhiteSpace(localAppData)) return;
+
+            var configPath = Path.Combine(localAppData, "Magpie", "config", "v5", "config.json");
+            if (!File.Exists(configPath)) return;
+
+            var root = JsonNode.Parse(File.ReadAllText(configPath)) as JsonObject;
+            if (root == null) return;
+
+            var modes = root["scalingModes"] as JsonArray;
+            var profiles = root["profiles"] as JsonArray;
+            if (modes == null || profiles == null || profiles.Count == 0) return;
+
+            int fsrIndex = -1;
+            for (int i = 0; i < modes.Count; i++)
+            {
+                if (string.Equals(modes[i]?["name"]?.GetValue<string>(), "FSR", StringComparison.OrdinalIgnoreCase))
+                {
+                    fsrIndex = i;
+                    break;
+                }
+            }
+            if (fsrIndex < 0) return;
+
+            var defaultProfile = profiles[0] as JsonObject;
+            if (defaultProfile == null) return;
+
+            bool changed = false;
+            if (defaultProfile["scalingMode"]?.GetValue<int>() == 0 && fsrIndex != 0)
+            {
+                defaultProfile["scalingMode"] = fsrIndex;
+                changed = true;
+            }
+            if (defaultProfile["3DGameMode"]?.GetValue<bool>() == false)
+            {
+                defaultProfile["3DGameMode"] = true;
+                changed = true;
+            }
+
+            if (changed)
+            {
+                var json = root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+                File.WriteAllText(configPath, json);
+                _logger.Information("[MagpieUpscaler] Updated Magpie default profile to AMD FSR (mode {Index}) with 3D Game Mode enabled", fsrIndex);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.Debug(ex, "[MagpieUpscaler] Could not update Magpie FSR defaults (non-fatal)");
         }
     }
 

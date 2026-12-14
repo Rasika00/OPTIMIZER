@@ -192,6 +192,11 @@ public class OptimizationEngine : IDisposable
                 // with already-modified values - corrupting revert. Skip and keep tracking intact.
                 if (optimization.IsApplied || _appliedOptimizations.Contains(optimization))
                 {
+                    // When a real game joins an already-open Quick Boost session, still apply
+                    // HighQoS / P-core steering to the game's newly discovered PID.
+                    if (optimization is CpuSchedulingOptimizer cpuOpt && profile.ProcessId > 0)
+                        cpuOpt.ApplyToGameProcess(profile);
+
                     _logger.Information("Skipped (already applied): {OptimizationName}", optimization.Name);
                     outcomes.Add(Outcome(optimization, ModuleOutcomeKind.AlreadyApplied));
                     continue;
