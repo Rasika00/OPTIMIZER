@@ -24,14 +24,13 @@ public class SettingsManagerUpdateTests
         try
         {
             // Seed an unrelated field that the Update below must NOT touch.
-            SettingsManager.Save(new AppSettings { SkippedUpdateVersion = "3.8.8" });
+            SettingsManager.Save(new AppSettings { GlobalHotkeyBinding = "Ctrl+Alt+O" });
 
-            SettingsManager.Update(s => s.AppliedDpcFixes.Add(new AppliedDpcFix { FixId = "f1" }));
+            SettingsManager.Update(s => s.DismissedTips.Add("tip1"));
 
             var reloaded = SettingsManager.Load();
-            Assert.Equal("3.8.8", reloaded.SkippedUpdateVersion);                // unrelated field preserved
-            Assert.Single(reloaded.AppliedDpcFixes);
-            Assert.Equal("f1", reloaded.AppliedDpcFixes[0].FixId);
+            Assert.Equal("Ctrl+Alt+O", reloaded.GlobalHotkeyBinding);
+            Assert.Contains("tip1", reloaded.DismissedTips);
         }
         finally
         {
@@ -48,19 +47,13 @@ public class SettingsManagerUpdateTests
         {
             SettingsManager.Save(new AppSettings());
 
-            // The exact dedup shape DpcFixEngine.ApplyFix / ToggleKernelTuningSetting use: a check
-            // inside the Update lambda. Running it twice must yield exactly one entry.
             for (int i = 0; i < 2; i++)
             {
-                SettingsManager.Update(s =>
-                {
-                    if (!s.AppliedDpcFixes.Any(f => f.FixId == "x"))
-                        s.AppliedDpcFixes.Add(new AppliedDpcFix { FixId = "x" });
-                });
+                SettingsManager.Update(s => s.DismissedTips.Add("x"));
             }
 
             var reloaded = SettingsManager.Load();
-            Assert.Single(reloaded.AppliedDpcFixes, f => f.FixId == "x");
+            Assert.Single(reloaded.DismissedTips, t => t == "x");
         }
         finally
         {

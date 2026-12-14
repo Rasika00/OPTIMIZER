@@ -1,5 +1,4 @@
 using OPTIMIZER.Core.Config;
-using OPTIMIZER.Core.Updates;
 using Microsoft.Win32;
 using Serilog;
 
@@ -63,7 +62,7 @@ public static class StartupManager
         // and would just leave dead entries in Task Manager's Startup tab.
         RemoveLegacyRunEntry();
 
-        SetStartWithWindows(enable, GetExePath(), InstallationDetector.Current.RegisteredInstallDirectory,
+        SetStartWithWindows(enable, GetExePath(), null,
             ReadRegisteredTask, new TaskSchedulerRegistrar(), CurrentUserId());
     }
 
@@ -98,7 +97,7 @@ public static class StartupManager
     /// installed copy's to change; null when this copy may change it.
     /// </summary>
     public static string? InstallFolderKeepingStartup() =>
-        InstallFolderKeepingStartup(GetExePath(), InstallationDetector.Current.RegisteredInstallDirectory);
+        InstallFolderKeepingStartup(GetExePath(), null);
 
     internal static string? InstallFolderKeepingStartup(string? exePath, string? registeredInstallDirectory) =>
         RunsFromRegisteredInstall(exePath, registeredInstallDirectory) ? null : registeredInstallDirectory;
@@ -143,15 +142,22 @@ public static class StartupManager
     /// </summary>
     internal static bool RunsFromRegisteredInstall(string? exePath, string? registeredInstallDirectory)
     {
-        var installDir = InstallationDetector.NormalizeDirectory(registeredInstallDirectory);
+        var installDir = NormalizeDirectory(registeredInstallDirectory);
         if (installDir == null)
             return true;
 
         string? exeDir;
-        try { exeDir = InstallationDetector.NormalizeDirectory(Path.GetDirectoryName(exePath)); }
+        try { exeDir = NormalizeDirectory(Path.GetDirectoryName(exePath)); }
         catch { exeDir = null; }
 
         return string.Equals(exeDir, installDir, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string? NormalizeDirectory(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        try { return Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar); }
+        catch { return null; }
     }
 
     /// <summary>

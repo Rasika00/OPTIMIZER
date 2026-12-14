@@ -24,7 +24,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Monitoring\Resources\known-drivers.json" />
     <EmbeddedResource Include="Detection\Resources\xbox_titles.json" />
   </ItemGroup>
 

@@ -21,8 +21,6 @@
     <Resource Include="Assets\Icons\tray-warning-light.ico" />
     <Resource Include="Assets\Icons\tray-error-dark.ico" />
     <Resource Include="Assets\Icons\tray-error-light.ico" />
-    <Resource Include="Resources\optimizer.ico" />
-    <Resource Include="Resources\optimizer-256.png" />
   </ItemGroup>
 
   <ItemGroup>

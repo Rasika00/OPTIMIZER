@@ -2,13 +2,11 @@ using System;
 using System.IO;
 using OPTIMIZER.Core.Config;
 using OPTIMIZER.Core.System;
-using OPTIMIZER.Core.SystemTweaks;
 
 namespace OPTIMIZER.App;
 
 /// <summary>
 /// Explicit STAThread entry point for OPTIMIZER by HMR Priyanath.
-/// Captures early startup/XAML exceptions cleanly into crash.log.
 /// </summary>
 public static class Program
 {
@@ -20,9 +18,6 @@ public static class Program
         try
         {
             LaunchOptions = LaunchOptions.Parse(args);
-            if (LaunchOptions.IsHeadless)
-                return RunHeadless();
-
             WriteDiag("OPTIMIZER Program.Main starting...");
 
             var app = new App();
@@ -37,20 +32,6 @@ public static class Program
             WriteDiag($"UNHANDLED STARTUP ERROR: {ex}");
             WriteCrash("PROGRAM_MAIN", ex);
             return 1;
-        }
-    }
-
-    private static int RunHeadless()
-    {
-        try
-        {
-            var code = HeadlessRestore.RunOnThisMachine(LaunchOptions);
-            return code;
-        }
-        catch (Exception ex)
-        {
-            WriteCrash("HEADLESS", ex);
-            return HeadlessExitCode.Error;
         }
     }
 

@@ -202,7 +202,6 @@ public sealed class DetectionOrchestratorSavedProfileTests : IAsyncLifetime
         _engine = new OptimizationEngine(optimizations, new JournalManager(_temp.GetFile("state.json")));
         _orchestrator = new DetectionOrchestrator(
             _detector, _engine, new KnownGamesStore(), _scanners, _profiles,
-            dpcMonitor: null,
             hardwareScan: null,
             gameActionsFor: _ => new List<GameAction>(),
             startMonitoring: () => { },

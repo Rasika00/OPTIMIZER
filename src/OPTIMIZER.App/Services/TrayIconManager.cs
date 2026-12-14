@@ -11,7 +11,6 @@ using Hardcodet.Wpf.TaskbarNotification;
 using Microsoft.Win32;
 using OPTIMIZER.Core.Config;
 using OPTIMIZER.Core.Detection;
-using OPTIMIZER.Core.Monitoring;
 using OPTIMIZER.Core.Optimization;
 using OPTIMIZER.Core.Presentation;
 using Serilog;
@@ -28,7 +27,6 @@ public class TrayIconManager : IDisposable
     private readonly OptimizationEngine _engine;
     private readonly GameDetector _detector;
     private readonly AppSettings _settings;
-    private readonly DpcLatencyMonitor? _dpcMonitor;
     private readonly ILogger _logger;
     private readonly TrayStatusTracker _status;
     private readonly DispatcherTimer _refreshTimer;
@@ -47,14 +45,12 @@ public class TrayIconManager : IDisposable
         DetectionOrchestrator orchestrator,
         OptimizationEngine engine,
         GameDetector detector,
-        AppSettings settings,
-        DpcLatencyMonitor? dpcMonitor = null)
+        AppSettings settings)
     {
         _orchestrator = orchestrator;
         _engine = engine;
         _detector = detector;
         _settings = settings;
-        _dpcMonitor = dpcMonitor;
         _logger = SettingsManager.Logger;
 
         _status = new TrayStatusTracker(

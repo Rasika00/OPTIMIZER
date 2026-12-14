@@ -48,11 +48,11 @@ public class CpuSchedulingOptimizer : IOptimization
 
     private bool _isHybrid;
     private bool _hasCpuSetMasksApi; // Win11 22H2+
-    private bool _hasReservedCores; // ReservedCpuSets active (reboot-applied)
+    private readonly bool _hasReservedCores = false; // ReservedCpuSets active (reboot-applied)
     private NativeInterop.GROUP_AFFINITY[]? _pCoreMasks;
     private NativeInterop.GROUP_AFFINITY[]? _eCoreMasks;
-    private NativeInterop.GROUP_AFFINITY[]? _reservedMasks; // Cores reserved for game
-    private NativeInterop.GROUP_AFFINITY[]? _unreservedMasks; // Non-reserved for background
+    private readonly NativeInterop.GROUP_AFFINITY[]? _reservedMasks = null; // Cores reserved for game
+    private readonly NativeInterop.GROUP_AFFINITY[]? _unreservedMasks = null; // Non-reserved for background
 
     private bool _steerCpuSets;
     private bool _setQos;
@@ -396,29 +396,6 @@ public class CpuSchedulingOptimizer : IOptimization
                     pCores.Select(c => (c.Group, c.LogicalIndex)).ToList());
                 _eCoreMasks = BuildGroupAffinityMasks(
                     eCores.Select(c => (c.Group, c.LogicalIndex)).ToList());
-
-                // Check for active core reservation (Sprint 5C)
-                var reservedIds = CoreIsolationManager.ReadCurrentReservation();
-                if (reservedIds.Count > 0)
-                {
-                    // Match by CpuSetId (ReadCurrentReservation maps the kernel's logical-processor bitmask back to CPU Set IDs)
-                    var reservedCores = pCores.Where(c => reservedIds.Contains(c.CpuSetId)).ToList();
-                    var unreservedCores = pCores.Where(c => !reservedIds.Contains(c.CpuSetId))
-                        .Concat(eCores).ToList();
-
-                    if (reservedCores.Count > 0)
-                    {
-                        _hasReservedCores = true;
-                        _reservedMasks = BuildGroupAffinityMasks(
-                            reservedCores.Select(c => (c.Group, c.LogicalIndex)).ToList());
-                        _unreservedMasks = BuildGroupAffinityMasks(
-                            unreservedCores.Select(c => (c.Group, c.LogicalIndex)).ToList());
-
-                        _logger.Information(
-                            "[CpuSchedulingOptimizer] Core reservation active: {Reserved} reserved, {Unreserved} unreserved",
-                            reservedCores.Count, unreservedCores.Count);
-                    }
-                }
 
                 _logger.Information(
                     "[CpuSchedulingOptimizer] Topology: {P} P-cores, {E} E-cores, {PGroups} P-groups, {EGroups} E-groups",

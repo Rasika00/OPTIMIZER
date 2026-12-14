@@ -26,19 +26,11 @@ public class WatchdogRevertEngine
     internal static readonly Dictionary<string, Func<IJournaledOptimization>> DefaultFactories =
         new(StringComparer.Ordinal)
         {
-            [MpoToggle.OptimizationId] = () => new MpoToggle(),
-            [VisualEffectReducer.OptimizationId] = () => new VisualEffectReducer(),
-            [ScheduledTaskSuppressor.OptimizationId] = () => new ScheduledTaskSuppressor(),
-            [NetworkOptimizer.OptimizationId] = () => new NetworkOptimizer(),
             [PowerPlanSwitcher.OptimizationId] = () => new PowerPlanSwitcher(),
-            [CpuParkingManager.OptimizationId] = () => new CpuParkingManager(),
             [ProcessPriorityBooster.OptimizationId] = () => new ProcessPriorityBooster(),
             [HybridCpuDetector.OptimizationId] = () => new HybridCpuDetector(),
             [TimerResolutionManager.OptimizationId] = () => new TimerResolutionManager(),
-            [SessionSystemTweaksOptimizer.OptimizationId] = () => new SessionSystemTweaksOptimizer(),
             [ServiceSuppressor.OptimizationId] = () => new ServiceSuppressor(),
-            [GpuDriverOptimizer.OptimizationId] = () => new GpuDriverOptimizer(),
-            [CompetitiveMode.OptimizationId] = () => new CompetitiveMode(),
         };
 
     private readonly Func<string, string, ILogger, GameActionRevertResult> _revertGameAction;

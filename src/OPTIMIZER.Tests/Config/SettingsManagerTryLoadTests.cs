@@ -1,6 +1,5 @@
 using System.IO;
 using OPTIMIZER.Core.Config;
-using OPTIMIZER.Core.SystemTweaks;
 using OPTIMIZER.Tests.TestHelpers;
 using Xunit;
 
@@ -47,7 +46,7 @@ public class SettingsManagerTryLoadTests
     }
 
     [Theory]
-    [InlineData("{ \"SkippedUpdateVersion\": ")]
+    [InlineData("{ \"GlobalHotkeyBinding\": ")]
     [InlineData("null")]
     [InlineData("[]")]
     [InlineData("")]
@@ -58,13 +57,13 @@ public class SettingsManagerTryLoadTests
         var bytes = File.ReadAllBytes(data.SettingsFile);
 
         Assert.True(SettingsManager.TryLoad(out var settings));
-        Assert.Empty(settings.SkippedUpdateVersion);
+        Assert.Equal("Ctrl+Shift+G", settings.GlobalHotkeyBinding);
         Assert.Equal(new[] { KeptName }, data.Names());
         Assert.Equal(new[] { data.Kept() }, SettingsManager.GetUnreadableSettingsFiles());
 
-        SettingsManager.Update(s => s.SkippedUpdateVersion = "3.8.8");
+        SettingsManager.Update(s => s.GlobalHotkeyBinding = "3.8.8");
 
-        Assert.Equal("3.8.8", SettingsManager.Load().SkippedUpdateVersion);
+        Assert.Equal("3.8.8", SettingsManager.Load().GlobalHotkeyBinding);
         Assert.Equal(bytes, File.ReadAllBytes(data.Kept()));
         Assert.Equal(new[] { "settings.json", KeptName }, data.Names());
     }
@@ -75,10 +74,10 @@ public class SettingsManagerTryLoadTests
         using var data = new Isolated();
         File.WriteAllText(data.SettingsFile, "{ broken");
 
-        SettingsManager.Save(new AppSettings { SkippedUpdateVersion = "3.8.8" });
+        SettingsManager.Save(new AppSettings { GlobalHotkeyBinding = "3.8.8" });
 
         Assert.Equal("{ broken", File.ReadAllText(data.Kept()));
-        Assert.Equal("3.8.8", SettingsManager.Load().SkippedUpdateVersion);
+        Assert.Equal("3.8.8", SettingsManager.Load().GlobalHotkeyBinding);
     }
 
     [Fact]
@@ -108,8 +107,8 @@ public class SettingsManagerTryLoadTests
         var mutated = false;
 
         Assert.False(SettingsManager.TryLoad(out _));
-        Assert.Throws<IOException>(() => SettingsManager.Update(s => { mutated = true; s.SkippedUpdateVersion = "9.9.9"; }));
-        Assert.Throws<IOException>(() => SettingsManager.Save(new AppSettings { SkippedUpdateVersion = "9.9.9" }));
+        Assert.Throws<IOException>(() => SettingsManager.Update(s => { mutated = true; s.GlobalHotkeyBinding = "9.9.9"; }));
+        Assert.Throws<IOException>(() => SettingsManager.Save(new AppSettings { GlobalHotkeyBinding = "9.9.9" }));
 
         Assert.False(mutated);
         Assert.Equal("{ broken", File.ReadAllText(data.SettingsFile));
@@ -119,15 +118,15 @@ public class SettingsManagerTryLoadTests
     public void FileOpenedWithoutSharing_StaysInPlace_AndNoSaveReplacesIt()
     {
         using var data = new Isolated();
-        SettingsManager.Save(new AppSettings { SkippedUpdateVersion = "3.8.8" });
+        SettingsManager.Save(new AppSettings { GlobalHotkeyBinding = "3.8.8" });
         var bytes = File.ReadAllBytes(data.SettingsFile);
         var mutated = false;
 
         using (new FileStream(data.SettingsFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
             Assert.False(SettingsManager.TryLoad(out _));
-            Assert.Throws<IOException>(() => SettingsManager.Update(s => { mutated = true; s.SkippedUpdateVersion = "9.9.9"; }));
-            Assert.Throws<IOException>(() => SettingsManager.Save(new AppSettings { SkippedUpdateVersion = "9.9.9" }));
+            Assert.Throws<IOException>(() => SettingsManager.Update(s => { mutated = true; s.GlobalHotkeyBinding = "9.9.9"; }));
+            Assert.Throws<IOException>(() => SettingsManager.Save(new AppSettings { GlobalHotkeyBinding = "9.9.9" }));
         }
 
         Assert.False(mutated);
@@ -147,40 +146,12 @@ public class SettingsManagerTryLoadTests
         var mutated = false;
 
         Assert.False(SettingsManager.TryLoad(out _));
-        Assert.Throws<IOException>(() => SettingsManager.Update(s => { mutated = true; s.SkippedUpdateVersion = "9.9.9"; }));
-        Assert.Throws<IOException>(() => SettingsManager.Save(new AppSettings { SkippedUpdateVersion = "9.9.9" }));
+        Assert.Throws<IOException>(() => SettingsManager.Update(s => { mutated = true; s.GlobalHotkeyBinding = "9.9.9"; }));
+        Assert.Throws<IOException>(() => SettingsManager.Save(new AppSettings { GlobalHotkeyBinding = "9.9.9" }));
 
         Assert.False(mutated);
         Assert.Equal("{ broken", File.ReadAllText(outside));
         Assert.Equal(new[] { "settings.json" }, data.Names());
-    }
-
-    [Fact]
-    public void TweakAppliedWhileTheFileIsInPlace_IsReportedAsFailed()
-    {
-        using var data = new Isolated();
-        SettingsManager.Save(new AppSettings());
-        var bytes = File.ReadAllBytes(data.SettingsFile);
-        var tweak = new RecordingTweak();
-
-        bool applied;
-        using (new FileStream(data.SettingsFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
-            applied = new SystemTweaksManager().ApplyTweak(tweak);
-
-        Assert.False(applied);
-        Assert.Equal(bytes, File.ReadAllBytes(data.SettingsFile));
-    }
-
-    /// <summary>A tweak that changes nothing on the machine.</summary>
-    private sealed class RecordingTweak : ISystemTweak
-    {
-        public string Name => "Recording tweak";
-        public string Description => "";
-        public string Category => "";
-        public bool RequiresReboot => false;
-        public bool DetectIsApplied() => false;
-        public string? Apply() => "{}";
-        public bool Revert(string? originalValuesJson) => true;
     }
 
     [Fact]
@@ -215,7 +186,7 @@ public class SettingsManagerTryLoadTests
         try
         {
             SettingsManager.TryLoad(out _);
-            SettingsManager.Update(s => s.SkippedUpdateVersion = "9.9.9");
+            SettingsManager.Update(s => s.GlobalHotkeyBinding = "9.9.9");
             Assert.Empty(SettingsManager.GetUnreadableSettingsFiles());
         }
         finally
@@ -233,7 +204,7 @@ public class SettingsManagerTryLoadTests
         using var data = new Isolated();
 
         Assert.True(SettingsManager.TryLoad(out var settings));
-        Assert.Empty(settings.SkippedUpdateVersion);
+        Assert.Equal("Ctrl+Shift+G", settings.GlobalHotkeyBinding);
         Assert.Empty(data.Names());
     }
 
@@ -241,10 +212,10 @@ public class SettingsManagerTryLoadTests
     public void SavedFile_IsTrue_WithItsValues()
     {
         using var data = new Isolated();
-        SettingsManager.Save(new AppSettings { SkippedUpdateVersion = "3.8.8" });
+        SettingsManager.Save(new AppSettings { GlobalHotkeyBinding = "3.8.8" });
 
         Assert.True(SettingsManager.TryLoad(out var settings));
-        Assert.Equal("3.8.8", settings.SkippedUpdateVersion);
+        Assert.Equal("3.8.8", settings.GlobalHotkeyBinding);
         Assert.Empty(SettingsManager.GetUnreadableSettingsFiles());
     }
 }

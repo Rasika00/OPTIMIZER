@@ -9,19 +9,17 @@ using OPTIMIZER.App.Views;
 using OPTIMIZER.Core.Config;
 using OPTIMIZER.Core.Profiles.GameActions;
 using OPTIMIZER.Core.System;
-using OPTIMIZER.Core.Verification;
-using OPTIMIZER.Core.Watchdog;
 using Serilog;
 
 namespace OPTIMIZER.App;
 
 /// <summary>
 /// Application entry lifecycle for OPTIMIZER by HMR Priyanath.
-/// Handles single-instance coordination, admin elevation check, background Core service wiring,
-/// system tray integration, and clean shutdown revert of all active optimizations + Magpie sidecar.
 /// </summary>
 public partial class App : Application
 {
+    private const string SingleInstanceMutexName = "Global\\OPTIMIZER_SingleInstance";
+
     private static Mutex? _singleInstanceMutex;
     private static bool _ownsMutex;
 
@@ -32,7 +30,6 @@ public partial class App : Application
 
     private GlobalHotkeyService? _hotkeyService;
     private SingleInstancePipe? _singleInstancePipe;
-    private WatchdogHeartbeatClient? _watchdogHeartbeat;
     private EventSubscriptions? _eventSubs;
     private Action<string>? _tipTriggeredHandler;
 
@@ -55,12 +52,10 @@ public partial class App : Application
         base.OnStartup(e);
         WriteDiag("OPTIMIZER OnStartup entered");
 
-        // Single-instance guard
-        _singleInstanceMutex = new Mutex(true, RevertVerificationRunner.SingleInstanceMutexName, out bool createdNew);
+        _singleInstanceMutex = new Mutex(true, SingleInstanceMutexName, out bool createdNew);
         _ownsMutex = createdNew;
         if (!createdNew)
         {
-            WriteDiag("Another OPTIMIZER instance is running - forwarding show request.");
             SingleInstancePipe.SendShowMessage();
             Shutdown();
             return;
@@ -74,7 +69,6 @@ public partial class App : Application
 
         try
         {
-            // Step 1: Administrator check
             if (!AdminHelper.IsRunningAsAdmin())
             {
                 var result = MessageBox.Show(
@@ -84,27 +78,20 @@ public partial class App : Application
                     MessageBoxImage.Warning);
 
                 if (result == MessageBoxResult.Yes)
-                {
                     AdminHelper.RestartAsAdmin();
-                }
 
                 Shutdown();
                 return;
             }
 
-            // Step 2: Crash recovery check
-            CrashRecoveryHandler.RecoverIfNeeded();
-
             var startupSettings = SettingsManager.Load();
             bool startedAtLogon = Program.LaunchOptions.StartedAtLogon;
             bool startInTray = startupSettings.StartMinimized;
 
-            // Step 3: Create and show main window immediately with loading overlay
             _mainWindow = CreateMainWindow();
             if (!StartupWindowPolicy.MayStartInTray(startedAtLogon, startInTray))
                 ShowMainWindow();
 
-            // Step 4: Initialize Core services off the UI thread
             var settings = await Task.Run(() => ServiceFactory.CreateAll(Services, WriteDiag));
             _eventSubs = EventWiringHelper.WireAll(Services);
 
@@ -114,12 +101,11 @@ public partial class App : Application
             };
             OneTimeTipAction.TipTriggered += _tipTriggeredHandler;
 
-            // Step 5: Initialize system tray icon
             try
             {
                 if (Services.Detector != null && Services.Orchestrator != null && Services.Engine != null)
                 {
-                    _trayManager = new TrayIconManager(Services.Orchestrator, Services.Engine, Services.Detector, settings, Services.DpcMon);
+                    _trayManager = new TrayIconManager(Services.Orchestrator, Services.Engine, Services.Detector, settings);
                     TogglePause = _trayManager.TogglePauseAsync;
 
                     _trayManager.DashboardRequested += () => ShowAndNavigate(NavSection.Dashboard);
@@ -130,7 +116,7 @@ public partial class App : Application
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "TrayIconManager failed to initialize - continuing without tray icon");
+                Log.Error(ex, "TrayIconManager failed to initialize");
                 WriteCrashLog("TRAY_INIT", ex);
             }
 
@@ -139,10 +125,8 @@ public partial class App : Application
             if (!_mainWindowShown && !TrayAvailable)
                 ShowMainWindow();
 
-            // Step 6: Bind views and drop loading overlay
             _mainWindow.InitializeViews();
 
-            // Step 7: Single-instance pipe server
             _singleInstancePipe = new SingleInstancePipe();
             _singleInstancePipe.ShowRequested += () =>
             {
@@ -150,7 +134,6 @@ public partial class App : Application
             };
             _singleInstancePipe.StartServer();
 
-            // Step 8: Global pause hotkey
             try
             {
                 _hotkeyService = new GlobalHotkeyService();
@@ -164,15 +147,10 @@ public partial class App : Application
                 Log.Warning(ex, "Failed to register global hotkey");
             }
 
-            // Step 9: Watchdog heartbeat (best-effort)
-            _watchdogHeartbeat = new WatchdogHeartbeatClient();
-            _watchdogHeartbeat.Start();
-
             ShutdownMode = TrayAvailable
                 ? ShutdownMode.OnExplicitShutdown
                 : ShutdownMode.OnMainWindowClose;
 
-            // Step 10: Start background game detection & monitoring
             _ = Services.Orchestrator!.RemoveLeftoverFirewallRulesAsync();
             await Services.Orchestrator!.InitializeAsync();
 
@@ -256,9 +234,7 @@ public partial class App : Application
             EventWiringHelper.UnwireAll(Services, _eventSubs);
             _hotkeyService?.Dispose();
             _singleInstancePipe?.Dispose();
-            _watchdogHeartbeat?.Dispose();
 
-            // Cleanly revert all active system boosts and close Magpie if started by OPTIMIZER
             if (Services.Orchestrator != null)
             {
                 try
@@ -273,17 +249,12 @@ public partial class App : Application
             }
 
             Services.PerfMon?.Dispose();
-            Services.PingMon?.Dispose();
-            Services.DpcMon?.Dispose();
             Services.Engine?.Dispose();
             _trayManager?.Dispose();
             ReleaseSingleInstanceMutex();
             Log.CloseAndFlush();
         }
-        catch
-        {
-            // Best-effort exit cleanup
-        }
+        catch { }
 
         base.OnExit(e);
     }

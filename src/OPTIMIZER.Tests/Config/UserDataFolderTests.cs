@@ -372,30 +372,15 @@ public sealed class UserDataFolderTests
         SettingsManager.SettingsFilePathOverride = Path.Combine(junction, "settings.json");
         try
         {
-            Assert.NotEqual("6.6.6", SettingsManager.Load().SkippedUpdateVersion);
-            SettingsManager.Save(new AppSettings { SkippedUpdateVersion = "9.9.9" });
-            SettingsManager.Update(s => s.SkippedUpdateVersion = "9.9.9");
+            Assert.NotEqual("6.6.6", SettingsManager.Load().GlobalHotkeyBinding);
+            SettingsManager.Save(new AppSettings { GlobalHotkeyBinding = "9.9.9" });
+            SettingsManager.Update(s => s.GlobalHotkeyBinding = "9.9.9");
             Assert.False(SettingsManager.IsFirstRun());
         }
         finally
         {
             SettingsManager.SettingsFilePathOverride = previous;
         }
-
-        Assert.Equal(before, Snapshot(target));
-    }
-
-    [Fact]
-    public void SessionHistory_InAJunctionedDataFolder_IsNotWritten()
-    {
-        using var temp = new TempPath();
-        var target = Victim(temp, out _);
-        var before = Snapshot(target);
-        var junction = Path.Combine(temp.Path, "OPTIMIZER");
-        using var junction7 = Junction(junction, target);
-
-        var store = new SessionHistoryStore(Path.Combine(junction, "session-history.json"));
-        store.Add(new GameSession { GameName = "Game", StartTime = DateTime.Now });
 
         Assert.Equal(before, Snapshot(target));
     }

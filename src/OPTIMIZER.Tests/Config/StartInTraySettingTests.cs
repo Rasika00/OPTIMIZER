@@ -21,7 +21,7 @@ public class StartInTraySettingTests
         SettingsManager.SettingsFilePathOverride = temp.GetFile("settings.json");
         try
         {
-            SettingsManager.Save(new AppSettings { StartMinimized = !startInTray, SkippedUpdateVersion = "3.8.8" });
+            SettingsManager.Save(new AppSettings { StartMinimized = !startInTray, GlobalHotkeyBinding = "Ctrl+Alt+P" });
 
             var settings = SettingsManager.Load();
             settings.StartMinimized = startInTray;
@@ -29,7 +29,7 @@ public class StartInTraySettingTests
 
             var reloaded = SettingsManager.Load();
             Assert.Equal(startInTray, reloaded.StartMinimized);
-            Assert.Equal("3.8.8", reloaded.SkippedUpdateVersion);
+            Assert.Equal("Ctrl+Alt+P", reloaded.GlobalHotkeyBinding);
         }
         finally
         {
@@ -46,7 +46,7 @@ public class StartInTraySettingTests
         {
             SettingsManager.Save(new AppSettings { StartMinimized = false });
 
-            SettingsManager.Update(s => s.InstallOfferShown = true);
+            SettingsManager.Update(s => s.ShowNotifications = false);
 
             Assert.False(SettingsManager.Load().StartMinimized);
         }

@@ -1,6 +1,5 @@
 using OPTIMIZER.Core.Optimization;
 using OPTIMIZER.Core.System;
-using OPTIMIZER.Core.SystemTweaks.Tweaks;
 
 namespace OPTIMIZER.Tests.Optimization;
 
@@ -117,84 +116,5 @@ public class EfficiencyClassTierTests
 
         Assert.Equal(expectedP, pCores.Select(c => c.CpuSetId).ToArray());
         Assert.Equal(expectedE, eCores.Select(c => c.CpuSetId).ToArray());
-    }
-
-    // ── CoreIsolationManager cores ──────────────────────────────────────────
-
-    [Fact]
-    public void CoreIsolation_TwoClasses_HigherClassIsPerformance_AndLabelled()
-    {
-        var (pCores, eCores, isHybrid) = CoreIsolationManager.BuildCores(CpuSets(0, 1, 0, 1));
-
-        Assert.True(isHybrid);
-        Assert.Equal(new uint[] { 257, 259 }, pCores.Select(c => c.CpuSetId).ToArray());
-        Assert.Equal(new[] { "P0", "P1" }, pCores.Select(c => c.Label).ToArray());
-        Assert.All(pCores, c => Assert.True(c.IsPCore));
-        Assert.Equal(new uint[] { 256, 258 }, eCores.Select(c => c.CpuSetId).ToArray());
-        Assert.Equal(new[] { "E0", "E1" }, eCores.Select(c => c.Label).ToArray());
-    }
-
-    [Fact]
-    public void CoreIsolation_SingleClass_AllPerformance_NotHybrid()
-    {
-        var (pCores, eCores, isHybrid) = CoreIsolationManager.BuildCores(CpuSets(0, 0, 0));
-
-        Assert.False(isHybrid);
-        Assert.Equal(new[] { "P0", "P1", "P2" }, pCores.Select(c => c.Label).ToArray());
-        Assert.Empty(eCores);
-    }
-
-    // ── Interrupt core choice ───────────────────────────────────────────────
-
-    [Fact]
-    public void InterruptCore_HybridWithPCoresAsClassOne_PicksTheLastPCore()
-    {
-        // 8 P-core threads (class 1) on LP 0-7, 4 E-cores (class 0) on LP 8-11.
-        var topology = new CpuTopology();
-        HybridCpuDetector.AssignTiers(topology, Cores(1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0));
-
-        var (pCoreIndices, total) = OptimizeInterruptHandling.InterruptCoreCandidates(topology);
-
-        Assert.Equal(Enumerable.Range(0, 8).ToArray(), pCoreIndices.ToArray());
-        Assert.Equal(12, total);
-        Assert.Equal(7, OptimizeInterruptHandling.ChooseInterruptCore(12, pCoreIndices, total));
-    }
-
-    [Fact]
-    public void InterruptCore_NonHybrid_PicksTheLastCore()
-    {
-        var topology = new CpuTopology();
-        HybridCpuDetector.AssignTiers(topology, Cores(0, 0, 0, 0, 0, 0, 0, 0));
-
-        var (pCoreIndices, total) = OptimizeInterruptHandling.InterruptCoreCandidates(topology);
-
-        Assert.Equal(7, OptimizeInterruptHandling.ChooseInterruptCore(8, pCoreIndices, total));
-    }
-
-    [Fact]
-    public void InterruptCore_EmptyTopology_PicksTheLastCore()
-    {
-        var (pCoreIndices, total) = OptimizeInterruptHandling.InterruptCoreCandidates(new CpuTopology());
-
-        Assert.Empty(pCoreIndices);
-        Assert.Equal(0, total);
-        Assert.Equal(7, OptimizeInterruptHandling.ChooseInterruptCore(8, pCoreIndices, total));
-    }
-
-    [Fact]
-    public void InterruptCore_CountsOnlyGroupZero()
-    {
-        var cores = Cores(1, 1, 0, 0, 1, 0);
-        cores[4].Group = 1;
-        cores[4].LogicalProcessorIndex = 0;
-        cores[5].Group = 1;
-        cores[5].LogicalProcessorIndex = 1;
-        var topology = new CpuTopology();
-        HybridCpuDetector.AssignTiers(topology, cores);
-
-        var (pCoreIndices, total) = OptimizeInterruptHandling.InterruptCoreCandidates(topology);
-
-        Assert.Equal(new[] { 0, 1 }, pCoreIndices.ToArray());
-        Assert.Equal(4, total);
     }
 }

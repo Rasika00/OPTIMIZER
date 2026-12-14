@@ -336,23 +336,6 @@ public class StartupRecoveryTests : IDisposable
         Assert.Equal(1, attemptsDuringReplay);
     }
 
-    [Fact]
-    public void ScheduledTasksReEnabled_AreNamedWithTheAdviceToDisableThemAgain()
-    {
-        CrashedSession("Overwatch", ScheduledTaskSuppressor.OptimizationId);
-        var tasks = new Dictionary<string, Func<IJournaledOptimization>>(StringComparer.Ordinal)
-        {
-            [ScheduledTaskSuppressor.OptimizationId] = () => new MessageMock(ScheduledTaskSuppressor.OptimizationId, OptimizationState.Reverted,
-                ScheduledTaskSuppressor.ReEnabledPrefix + @"\Microsoft\Windows\Defrag\ScheduledDefrag"),
-        };
-
-        var result = Run(Engine(tasks));
-
-        Assert.Equal(StartupRecoveryOutcome.Recovered, result.Outcome);
-        Assert.Contains(@"Re-enabled scheduled tasks: \Microsoft\Windows\Defrag\ScheduledDefrag. " + StartupRecovery.TaskReEnabledAdvice, result.Notice);
-        Assert.DoesNotContain("could not be undone", result.Notice);
-    }
-
     // ── Untrusted ─────────────────────────────────────────────────────────
 
     [Fact]
@@ -575,8 +558,7 @@ public class StartupRecoveryTests : IDisposable
     public void Notices_HaveNoLongDashes()
     {
         var outcomes = new[] { StartupRecoveryOutcome.Recovered, StartupRecoveryOutcome.Partial, StartupRecoveryOutcome.GaveUp, StartupRecoveryOutcome.Untrusted };
-        var items = new[] { new JournalRevertItem(false, ScheduledTaskSuppressor.OptimizationId, RevertOutcome.Failed,
-            ScheduledTaskSuppressor.ReEnabledPrefix + "a. " + ScheduledTaskSuppressor.NotReEnabledPrefix + "b") };
+        var items = new[] { new JournalRevertItem(false, PowerPlanSwitcher.OptimizationId, RevertOutcome.Failed, "failed") };
         foreach (var outcome in outcomes)
         {
             var notice = StartupRecovery.DescribeForUser(new StartupRecoveryResult(true, outcome, items, "Game", DateTimeOffset.UtcNow));

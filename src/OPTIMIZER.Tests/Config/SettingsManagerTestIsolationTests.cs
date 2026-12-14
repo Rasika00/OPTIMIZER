@@ -37,11 +37,11 @@ public class SettingsManagerTestIsolationTests
         var probe = Guid.NewGuid().ToString("N");
         try
         {
-            SettingsManager.Save(new AppSettings { SkippedUpdateVersion = "9.9.9" });
+            SettingsManager.Save(new AppSettings { GlobalHotkeyBinding = "9.9.9" });
             SettingsManager.Logger.Information("Isolation probe {Probe}", probe);
 
             Assert.True(File.Exists(settingsFile));
-            Assert.Equal("9.9.9", SettingsManager.Load().SkippedUpdateVersion);
+            Assert.Equal("9.9.9", SettingsManager.Load().GlobalHotkeyBinding);
             var logFiles = Directory.GetFiles(Path.Combine(TestAppData.Root, "logs"), "optimizer-*.log");
             Assert.Contains(logFiles, f => ReadShared(f).Contains(probe, StringComparison.Ordinal));
         }

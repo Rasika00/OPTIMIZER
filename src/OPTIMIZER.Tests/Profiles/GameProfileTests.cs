@@ -163,14 +163,7 @@ public class GameProfileTests
         Assert.False(string.IsNullOrWhiteSpace(PowerPlanSwitcher.OptimizationId));
         Assert.False(string.IsNullOrWhiteSpace(TimerResolutionManager.OptimizationId));
         Assert.False(string.IsNullOrWhiteSpace(ProcessPriorityBooster.OptimizationId));
-        Assert.False(string.IsNullOrWhiteSpace(VisualEffectReducer.OptimizationId));
-        Assert.False(string.IsNullOrWhiteSpace(NetworkOptimizer.OptimizationId));
         Assert.False(string.IsNullOrWhiteSpace(HybridCpuDetector.OptimizationId));
-        Assert.False(string.IsNullOrWhiteSpace(MpoToggle.OptimizationId));
-        Assert.False(string.IsNullOrWhiteSpace(CompetitiveMode.OptimizationId));
-        Assert.False(string.IsNullOrWhiteSpace(GpuDriverOptimizer.OptimizationId));
-        Assert.False(string.IsNullOrWhiteSpace(ScheduledTaskSuppressor.OptimizationId));
-        Assert.False(string.IsNullOrWhiteSpace(CpuParkingManager.OptimizationId));
         Assert.False(string.IsNullOrWhiteSpace(EfficiencyModeController.OptimizationId));
         Assert.False(string.IsNullOrWhiteSpace(MagpieUpscalerOptimization.OptimizationId));
     }
@@ -184,14 +177,7 @@ public class GameProfileTests
             PowerPlanSwitcher.OptimizationId,
             TimerResolutionManager.OptimizationId,
             ProcessPriorityBooster.OptimizationId,
-            VisualEffectReducer.OptimizationId,
-            NetworkOptimizer.OptimizationId,
             HybridCpuDetector.OptimizationId,
-            MpoToggle.OptimizationId,
-            CompetitiveMode.OptimizationId,
-            GpuDriverOptimizer.OptimizationId,
-            ScheduledTaskSuppressor.OptimizationId,
-            CpuParkingManager.OptimizationId,
             EfficiencyModeController.OptimizationId,
             MagpieUpscalerOptimization.OptimizationId,
         };

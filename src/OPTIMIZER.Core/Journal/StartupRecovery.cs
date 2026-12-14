@@ -377,18 +377,6 @@ public static class StartupRecovery
         if (notUndone.Count > 0)
             parts.Add($"Some changes could not be undone: {string.Join(", ", notUndone)}. {NotUndoneAdvice}");
 
-        // Only the parts that list allowlisted task paths; an error text could quote the record.
-        var taskLines = result.Items
-            .Where(i => !i.IsGameAction && i.Name == ScheduledTaskSuppressor.OptimizationId && i.Message != null)
-            .SelectMany(i => i.Message!.Split(". "))
-            .ToList();
-        var reEnabled = taskLines.FirstOrDefault(l => l.StartsWith(ScheduledTaskSuppressor.ReEnabledPrefix, StringComparison.Ordinal));
-        var notReEnabled = taskLines.FirstOrDefault(l => l.StartsWith(ScheduledTaskSuppressor.NotReEnabledPrefix, StringComparison.Ordinal));
-        if (reEnabled != null)
-            parts.Add($"{reEnabled}. {TaskReEnabledAdvice}");
-        if (notReEnabled != null)
-            parts.Add($"{notReEnabled}.");
-
         return string.Join("\n\n", parts);
     }
 

@@ -1,14 +1,9 @@
 using System;
 using OPTIMIZER.Core.Detection;
-using OPTIMIZER.Core.Profiles.GameActions;
 using OPTIMIZER.Core.System;
 
 namespace OPTIMIZER.App.Services;
 
-/// <summary>
-/// Holds references to event handler delegates wired during startup,
-/// allowing clean unsubscription during shutdown.
-/// </summary>
 public sealed class EventSubscriptions
 {
     public EventHandler<GameDetectedEventArgs>? MonitorPauseGameStarted { get; init; }
@@ -16,34 +11,21 @@ public sealed class EventSubscriptions
     public EventHandler<ProcessSpawnedEventArgs>? MarkDirtyHandler { get; init; }
 }
 
-/// <summary>
-/// Wires and unwires event handlers between core services.
-/// Extracts the event subscription logic from App.xaml.cs so OnStartup and OnExit stay clean.
-/// </summary>
 public static class EventWiringHelper
 {
-    /// <summary>
-    /// Subscribes all inter-service event handlers and returns an
-    /// <see cref="EventSubscriptions"/> holding the delegate references for later unsubscription.
-    /// </summary>
     public static EventSubscriptions WireAll(ServiceRegistry services)
     {
         EventHandler<GameDetectedEventArgs>? monitorPauseGameStarted = null;
         EventHandler? monitorResumeAllGamesStopped = null;
         EventHandler<ProcessSpawnedEventArgs>? markDirtyHandler = null;
 
-        // Wire process spawn events to shared cache invalidation
         if (services.Detector != null)
         {
             markDirtyHandler = (_, _) => ProcessSnapshotService.MarkDirty();
             services.Detector.ProcessSpawned += markDirtyHandler;
-        }
 
-        // Pause dashboard monitors during gaming (they poll every 1-2s and the dashboard isn't visible)
-        if (services.Detector != null)
-        {
-            monitorPauseGameStarted = (_, _) => { services.PerfMon?.Pause(); services.PingMon?.Pause(); };
-            monitorResumeAllGamesStopped = (object? _, EventArgs _2) => { services.PerfMon?.Resume(); services.PingMon?.Resume(); };
+            monitorPauseGameStarted = (_, _) => services.PerfMon?.Pause();
+            monitorResumeAllGamesStopped = (_, _) => services.PerfMon?.Resume();
             services.Detector.GameStarted += monitorPauseGameStarted;
             services.Detector.AllGamesStopped += monitorResumeAllGamesStopped;
         }
@@ -56,19 +38,12 @@ public static class EventWiringHelper
         };
     }
 
-    /// <summary>
-    /// Unsubscribes all event handlers that were wired by <see cref="WireAll"/>.
-    /// Called during application shutdown to prevent leaks and stale callbacks.
-    /// </summary>
     public static void UnwireAll(ServiceRegistry services, EventSubscriptions? subs)
     {
-        if (services.Detector == null) return;
+        if (services.Detector == null || subs == null) return;
 
-        if (subs != null)
-        {
-            if (subs.MonitorPauseGameStarted != null) services.Detector.GameStarted -= subs.MonitorPauseGameStarted;
-            if (subs.MonitorResumeAllGamesStopped != null) services.Detector.AllGamesStopped -= subs.MonitorResumeAllGamesStopped;
-            if (subs.MarkDirtyHandler != null) services.Detector.ProcessSpawned -= subs.MarkDirtyHandler;
-        }
+        if (subs.MonitorPauseGameStarted != null) services.Detector.GameStarted -= subs.MonitorPauseGameStarted;
+        if (subs.MonitorResumeAllGamesStopped != null) services.Detector.AllGamesStopped -= subs.MonitorResumeAllGamesStopped;
+        if (subs.MarkDirtyHandler != null) services.Detector.ProcessSpawned -= subs.MarkDirtyHandler;
     }
 }

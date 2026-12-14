@@ -1,6 +1,5 @@
 using OPTIMIZER.Core.Config;
 using OPTIMIZER.Core.GameProfiles;
-using OPTIMIZER.Core.Monitoring;
 using OPTIMIZER.Core.Optimization;
 using OPTIMIZER.Core.Profiles;
 using OPTIMIZER.Core.Profiles.GameActions;
@@ -27,7 +26,6 @@ public class DetectionOrchestrator
     private readonly KnownGamesStore _store;
     private readonly IEnumerable<ILibraryScanner> _scanners;
     private readonly ProfileManager _profileManager;
-    private readonly DpcLatencyMonitor? _dpcMonitor;
     private readonly HardwareScanResult? _hardwareScan;
     private readonly Func<string, List<GameAction>> _gameActionsFor;
     private readonly Action _startMonitoring;
@@ -106,52 +104,28 @@ public class DetectionOrchestrator
     /// </summary>
     public int GameActionsInEffect => Volatile.Read(ref _gameActionsInEffect);
 
-    /// <summary>
-    /// Exposes the DPC latency monitor instance for dashboard ViewModel
-    /// to subscribe to LatencySampled events and display live data.
-    /// </summary>
-    public DpcLatencyMonitor? DpcMonitor => _dpcMonitor;
-
     /// <summary>Hardware scan results for UI display. Null if scan not yet complete.</summary>
     public HardwareScanResult? HardwareScan => _hardwareScan;
 
-    /// <summary>
-    /// Creates a new DetectionOrchestrator instance.
-    /// </summary>
-    /// <param name="detector">Game detector for process monitoring</param>
-    /// <param name="engine">Optimization engine to activate/deactivate</param>
-    /// <param name="store">Known games store for persistence</param>
-    /// <param name="scanners">Library scanners for game detection</param>
-    /// <param name="profileManager">Profile manager for per-game optimization profiles</param>
-    /// <param name="dpcMonitor">Optional DPC latency monitor (passive, not an IOptimization)</param>
-    /// <param name="hardwareScan">Optional hardware scan result for conditional action filtering</param>
     public DetectionOrchestrator(
         GameDetector detector,
         OptimizationEngine engine,
         KnownGamesStore store,
         IEnumerable<ILibraryScanner> scanners,
         ProfileManager profileManager,
-        DpcLatencyMonitor? dpcMonitor = null,
         HardwareScanResult? hardwareScan = null)
-        : this(detector, engine, store, scanners, profileManager, dpcMonitor, hardwareScan,
+        : this(detector, engine, store, scanners, profileManager, hardwareScan,
             BuiltInProfiles.GetPresetTips, detector.StartMonitoring, detector.StopMonitoring,
             () => FirewallRuleAction.RemoveLeftovers(BuiltInProfiles.GetFirewallLeftovers()))
     {
     }
 
-    /// <summary>
-    /// Creates an orchestrator that takes preset games' actions from <paramref name="gameActionsFor"/>,
-    /// starts and stops process monitoring through the given callbacks and removes leftover firewall
-    /// rules through <paramref name="removeLeftoverFirewallRules"/>. Used by tests, so they never
-    /// reach Defender, the firewall, the registry or a real process monitor.
-    /// </summary>
     internal DetectionOrchestrator(
         GameDetector detector,
         OptimizationEngine engine,
         KnownGamesStore store,
         IEnumerable<ILibraryScanner> scanners,
         ProfileManager profileManager,
-        DpcLatencyMonitor? dpcMonitor,
         HardwareScanResult? hardwareScan,
         Func<string, List<GameAction>> gameActionsFor,
         Action startMonitoring,
@@ -163,7 +137,6 @@ public class DetectionOrchestrator
         _store = store;
         _scanners = scanners;
         _profileManager = profileManager;
-        _dpcMonitor = dpcMonitor;
         _hardwareScan = hardwareScan;
         _gameActionsFor = gameActionsFor;
         _startMonitoring = startMonitoring;
@@ -172,12 +145,6 @@ public class DetectionOrchestrator
         _logger = SettingsManager.Logger;
         _semaphore = new SemaphoreSlim(1, 1);
         _isOptimizing = false;
-
-        // Subscribe to DPC spike events for CSV logging
-        if (_dpcMonitor != null)
-        {
-            _dpcMonitor.DpcSpikeDetected += OnDpcSpikeDetected;
-        }
     }
 
     /// <summary>
@@ -475,17 +442,6 @@ public class DetectionOrchestrator
                 }
             }
         }
-
-        // Start DPC monitoring if enabled in profile
-        if (_dpcMonitor != null && profile.EnableDpcMonitoring)
-        {
-            var settings = SettingsManager.Load();
-            var threshold = profile.DpcThresholdMicroseconds > 0
-                ? profile.DpcThresholdMicroseconds
-                : settings.DefaultDpcThresholdMicroseconds;
-            _dpcMonitor.Start(threshold);
-            _logger.Information("DPC monitoring started with threshold {Threshold}us", threshold);
-        }
     }
 
     /// <summary>
@@ -761,13 +717,6 @@ public class DetectionOrchestrator
         _actionSnapshot = null;
         Volatile.Write(ref _gameActionsInEffect, 0);
 
-        // Stop DPC monitoring
-        if (_dpcMonitor != null && _dpcMonitor.IsMonitoring)
-        {
-            _dpcMonitor.Stop();
-            _logger.Information("DPC monitoring stopped");
-        }
-
         await _engine.DeactivateProfileAsync().ConfigureAwait(false);
         _isOptimizing = false;
         Volatile.Write(ref _sessionRequestedTicks, 0);
@@ -796,36 +745,6 @@ public class DetectionOrchestrator
     {
         await _semaphore.WaitAsync().ConfigureAwait(false);
         _semaphore.Release();
-    }
-
-    /// <summary>
-    /// Logs DPC spikes to CSV for later analysis.
-    /// Fire-and-forget: exceptions are logged but never block the monitor or game session.
-    /// CSV format: timestamp, latency_us, driver, game_active. The column names are kept so rows
-    /// still append to existing files; latency_us is the DPC load x 10000 and driver is always empty.
-    /// </summary>
-    private void OnDpcSpikeDetected(object? sender, DpcSpikeEventArgs e)
-    {
-        try
-        {
-            if (!SettingsManager.IsLogsFolderReady())
-                return;
-
-            var csvPath = Path.Combine(SettingsManager.GetLogsPath(), "dpc_log.csv");
-            bool writeHeader = !File.Exists(csvPath);
-
-            using var writer = new StreamWriter(csvPath, append: true);
-            if (writeHeader)
-                writer.WriteLine("timestamp,latency_us,driver,game_active");
-
-            writer.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff},{e.LatencyMicroseconds:F0},,{(_isOptimizing ? "true" : "false")}");
-
-            _logger.Information("DPC load spike logged: {DpcLoad} of CPU time", DpcLoad.Format(e.LatencyMicroseconds));
-        }
-        catch (Exception ex)
-        {
-            _logger.Warning(ex, "Failed to log DPC spike to CSV (non-blocking)");
-        }
     }
 
     /// <summary>
@@ -896,7 +815,6 @@ public class DetectionOrchestrator
         _detector.GameStarted -= OnGameStarted;
         _detector.GameStopped -= OnGameStopped;
         _detector.AllGamesStopped -= OnAllGamesStopped;
-        if (_dpcMonitor != null) _dpcMonitor.DpcSpikeDetected -= OnDpcSpikeDetected;
         _semaphore.Dispose();
     }
 }
