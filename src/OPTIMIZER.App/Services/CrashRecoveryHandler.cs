@@ -1,0 +1,44 @@
+using System;
+using System.IO;
+using Serilog;
+
+namespace OPTIMIZER.App.Services;
+
+/// <summary>
+/// Startup cleanup for state a previous run may have left behind: an orphaned ETW DPC-trace
+/// session and leftover auto-update artifacts. Also ensures the per-user OPTIMIZER data
+/// directory exists.
+///
+/// Undoing a session's changes after a crash, BSOD, or power loss is not done here: it runs later
+/// in <see cref="ServiceFactory.CreateAll"/> through <see cref="OPTIMIZER.Core.Journal.StartupRecovery"/>,
+/// from <c>%ProgramData%\OPTIMIZER\state.json</c> once its owner and permissions are verified. The
+/// watchdog service and boot-recovery task that could also replay it are not shipped. The earlier
+/// snapshot/lockfile recovery (<c>active_session.json</c>) was removed when the journal became the
+/// single source of truth - nothing writes that lockfile anymore.
+/// </summary>
+public static class CrashRecoveryHandler
+{
+    /// <summary>
+    /// Stops any orphaned OPTIMIZER ETW DPC-trace session left by a previous crash and removes
+    /// leftover update artifacts.
+    /// </summary>
+    public static void RecoverIfNeeded()
+    {
+        // Clean up an orphaned ETW DPC trace session from a previous crash.
+        try
+        {
+            var zombieSession = Microsoft.Diagnostics.Tracing.Session.TraceEventSession
+                .GetActiveSession("OPTIMIZER-DPC-Trace");
+            if (zombieSession != null)
+            {
+                zombieSession.Stop();
+                zombieSession.Dispose();
+                Log.Information("Cleaned up orphaned DPC monitoring ETW session");
+            }
+        }
+        catch { /* Best-effort cleanup -- session may not exist */ }
+
+        // Clean up leftover update artifacts from a previous auto-update.
+        OPTIMIZER.Core.Updates.UpdateCoordinator.CleanupPreviousUpdate();
+    }
+}

@@ -1,0 +1,358 @@
+using System.ServiceProcess;
+using OPTIMIZER.Core.Config;
+using OPTIMIZER.Core.System;
+using Serilog;
+
+namespace OPTIMIZER.Core.SystemTweaks;
+
+/// <summary>
+/// Describes a single BCD (Boot Configuration Data) kernel tuning setting.
+/// </summary>
+public class KernelTuningSetting
+{
+    public required string Id { get; init; }
+    public required string DisplayName { get; init; }
+    public required string BcdKey { get; init; }
+    public required string RecommendedValue { get; init; }
+    public required string ApplyArgs { get; init; }
+    public required string RevertArgs { get; init; }
+    public required string Risk { get; init; }
+    public required string Tier { get; init; }
+    public required string Description { get; init; }
+
+    /// <summary>
+    /// True for settings that force a platform/periodic timer (disabledynamictick, useplatformtick).
+    /// These degrade performance on AMD / invariant-TSC systems and are gated off there.
+    /// </summary>
+    public bool PlatformTimerTweak { get; init; }
+}
+
+/// <summary>
+/// Result of checking for Hyper-V, WSL2, and Docker dependencies before disabling the hypervisor.
+/// </summary>
+public class HypervisorDependencyCheck
+{
+    public bool HyperVServiceRunning { get; init; }
+    public bool Wsl2ServiceRunning { get; init; }
+    public bool DockerServiceRunning { get; init; }
+
+    public bool HasDependencies => HyperVServiceRunning || Wsl2ServiceRunning || DockerServiceRunning;
+
+    public string Summary
+    {
+        get
+        {
+            var deps = new List<string>();
+            if (HyperVServiceRunning) deps.Add("Hyper-V");
+            if (Wsl2ServiceRunning) deps.Add("WSL2");
+            if (DockerServiceRunning) deps.Add("Docker");
+            return deps.Count > 0
+                ? $"Active dependencies: {string.Join(", ", deps)}. Disabling the hypervisor will break these."
+                : "No active hypervisor dependencies detected.";
+        }
+    }
+}
+
+/// <summary>
+/// The six BCD kernel tuning settings earlier versions could apply. OPTIMIZER no longer applies
+/// them (Microsoft documents most of them as debugging options); it keeps their revert arguments
+/// and reads their current values so Restore All and the AMD timer advisory can undo what an
+/// earlier version set. All changes need a reboot.
+/// </summary>
+public class KernelTuningManager
+{
+    private readonly ILogger _logger = SettingsManager.Logger;
+
+    /// <summary>All six kernel tuning settings an earlier version could have applied.</summary>
+    public static readonly KernelTuningSetting[] AllSettings =
+    [
+        new()
+        {
+            Id = "disabledynamictick",
+            DisplayName = "Disable Dynamic Tick",
+            BcdKey = "disabledynamictick",
+            RecommendedValue = "Yes",
+            ApplyArgs = "/set disabledynamictick yes",
+            RevertArgs = "/deletevalue disabledynamictick",
+            Risk = "Low",
+            Tier = "Competitive",
+            PlatformTimerTweak = true,
+            Description = "Consistent timer interrupts reduce jitter. Slightly increases idle power."
+        },
+        new()
+        {
+            Id = "useplatformtick",
+            DisplayName = "Use Platform Tick",
+            BcdKey = "useplatformtick",
+            RecommendedValue = "Yes",
+            ApplyArgs = "/set useplatformtick yes",
+            RevertArgs = "/deletevalue useplatformtick",
+            Risk = "Low",
+            Tier = "Competitive",
+            PlatformTimerTweak = true,
+            Description = "Forces HPET/TSC as timer source for more accurate timing."
+        },
+        new()
+        {
+            Id = "tscsyncpolicy",
+            DisplayName = "TSC Sync Policy",
+            BcdKey = "tscsyncpolicy",
+            RecommendedValue = "Enhanced",
+            ApplyArgs = "/set tscsyncpolicy enhanced",
+            RevertArgs = "/deletevalue tscsyncpolicy",
+            Risk = "Low",
+            Tier = "Competitive",
+            Description = "Improved multi-core TSC synchronization reduces timer drift."
+        },
+        new()
+        {
+            Id = "x2apicpolicy",
+            DisplayName = "Enable x2APIC",
+            BcdKey = "x2apicpolicy",
+            RecommendedValue = "Enable",
+            ApplyArgs = "/set x2apicpolicy enable",
+            RevertArgs = "/deletevalue x2apicpolicy",
+            Risk = "Low",
+            Tier = "Both",
+            Description = "More efficient interrupt routing via extended APIC mode."
+        },
+        new()
+        {
+            Id = "hypervisorlaunchtype",
+            DisplayName = "Disable Hypervisor",
+            BcdKey = "hypervisorlaunchtype",
+            RecommendedValue = "Off",
+            ApplyArgs = "/set hypervisorlaunchtype off",
+            RevertArgs = "/set hypervisorlaunchtype auto",
+            Risk = "Medium",
+            Tier = "Competitive",
+            Description = "Frees hypervisor resources. Breaks Hyper-V, WSL2, and Docker."
+        },
+        new()
+        {
+            Id = "useplatformclock",
+            DisplayName = "Remove Platform Clock Override",
+            BcdKey = "useplatformclock",
+            RecommendedValue = "<not set>",
+            ApplyArgs = "/deletevalue useplatformclock",
+            RevertArgs = "/set useplatformclock true",
+            Risk = "Low",
+            Tier = "Both",
+            Description = "Removes forced HPET clock that can cause stuttering on some systems."
+        },
+    ];
+
+    // ── Read current BCD state ────────────────────────────────────────────────
+
+    /// <summary>
+    /// Parses <c>bcdedit /enum {current}</c> output and returns a dictionary of
+    /// BCD key → current value. Missing keys have null values.
+    /// </summary>
+    public Dictionary<string, string?> ReadCurrentValues()
+    {
+        TryReadCurrentValues(out var values);
+        return values;
+    }
+
+    /// <summary>
+    /// Like <see cref="ReadCurrentValues"/>, but returns false when bcdedit could not be read, so
+    /// a caller can tell "not set" apart from "unknown".
+    /// </summary>
+    public bool TryReadCurrentValues(out Dictionary<string, string?> values)
+    {
+        values = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+
+        // Initialize all known keys to null (not set)
+        foreach (var s in AllSettings)
+            values[s.BcdKey] = null;
+
+        try
+        {
+            var (success, output) = RunBcdedit("/enum {current}");
+            if (!success || string.IsNullOrEmpty(output))
+                return false;
+
+            ParseEnumOutput(output, values);
+        }
+        catch (Exception ex)
+        {
+            _logger.Warning(ex, "[KernelTuning] Failed to read BCD values");
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Sets each key already in <paramref name="values"/> that <c>bcdedit /enum</c> output lists.
+    /// bcdedit translates the entry title and the "identifier" heading but not the element names, so
+    /// a translated heading matches no key.
+    /// </summary>
+    internal static void ParseEnumOutput(string output, Dictionary<string, string?> values)
+    {
+        foreach (var line in output.Split('\n'))
+        {
+            var trimmed = line.Trim();
+            if (string.IsNullOrEmpty(trimmed)) continue;
+
+            // BCD output format: "key                     value"
+            var parts = trimmed.Split(new[] { ' ' }, 2, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length != 2) continue;
+
+            var key = parts[0].Trim();
+            var val = parts[1].Trim();
+
+            if (values.ContainsKey(key))
+                values[key] = val;
+        }
+    }
+
+    // ── Revert ────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Reverts a BCD setting to its default value.
+    /// </summary>
+    public (bool Success, string Message) Revert(KernelTuningSetting setting)
+    {
+        _logger.Information("[KernelTuning] Reverting: bcdedit {Args}", setting.RevertArgs);
+        var (success, output) = RunBcdedit(setting.RevertArgs);
+
+        if (!success)
+        {
+            // /deletevalue on a value that doesn't exist returns error - that's OK
+            if (output.Contains("not recognized", StringComparison.OrdinalIgnoreCase) ||
+                output.Contains("not valid", StringComparison.OrdinalIgnoreCase))
+            {
+                _logger.Debug("[KernelTuning] Revert returned expected error (value not set): {Output}", output);
+                return (true, $"{setting.DisplayName} already at default.");
+            }
+
+            _logger.Warning("[KernelTuning] Revert failed: {Output}", output);
+            return (false, $"Revert failed: {output}");
+        }
+
+        _logger.Information("[KernelTuning] Reverted: {Name}. Reboot required.", setting.DisplayName);
+        return (true, $"{setting.DisplayName} reverted to default. Reboot required.");
+    }
+
+    /// <summary>The DPC Doctor ledger id (<c>AppliedDpcFixes</c>, <c>PendingRebootFixes</c>) for a setting.</summary>
+    public static string LedgerFixId(KernelTuningSetting setting) => $"bcd_{setting.Id}";
+
+    /// <summary>
+    /// Drops a setting's ledger and pending-reboot entries. Call only after its revert succeeded.
+    /// </summary>
+    public static void RemoveLedgerEntries(AppSettings settings, KernelTuningSetting setting)
+    {
+        var fixId = LedgerFixId(setting);
+        settings.AppliedDpcFixes.RemoveAll(f => f.FixId == fixId);
+        settings.PendingRebootFixes.RemoveAll(id => id == fixId);
+    }
+
+    // ── Hypervisor dependency check ───────────────────────────────────────────
+
+    /// <summary>
+    /// Detects whether Hyper-V, WSL2, or Docker services are active.
+    /// Call before offering <c>hypervisorlaunchtype off</c>.
+    /// </summary>
+    public HypervisorDependencyCheck CheckHypervisorDependencies()
+    {
+        return new HypervisorDependencyCheck
+        {
+            HyperVServiceRunning = IsServiceRunning("vmms") || IsServiceRunning("HvHost"),
+            Wsl2ServiceRunning = IsServiceRunning("WslService") || IsServiceRunning("LxssManager"),
+            DockerServiceRunning = IsServiceRunning("com.docker.service") || IsServiceRunning("docker"),
+        };
+    }
+
+    /// <summary>
+    /// Returns the settings applicable to the given tier on this machine.
+    /// Competitive = all 6. Casual = x2apicpolicy + useplatformclock only.
+    /// On AMD / invariant-TSC CPUs the platform-timer tweaks (disabledynamictick, useplatformtick)
+    /// are excluded because they degrade performance there.
+    /// </summary>
+    public static KernelTuningSetting[] GetSettingsForTier(string tier) =>
+        GetSettingsForTier(tier, CpuCapabilities.PlatformTimerTweaksHarmful);
+
+    /// <summary>
+    /// Pure tier selection, separated from hardware detection so the policy is unit-testable.
+    /// </summary>
+    internal static KernelTuningSetting[] GetSettingsForTier(string tier, bool excludePlatformTimerTweaks)
+    {
+        IEnumerable<KernelTuningSetting> settings =
+            string.Equals(tier, "Competitive", StringComparison.OrdinalIgnoreCase)
+                ? AllSettings
+                : AllSettings.Where(s => s.Tier == "Both"); // Casual: only broadly safe settings
+
+        if (excludePlatformTimerTweaks)
+            settings = settings.Where(s => !s.PlatformTimerTweak);
+
+        return settings.ToArray();
+    }
+
+    // ── AMD platform-timer leftover detection ──────────────────────────────────
+
+    /// <summary>
+    /// On AMD, returns the platform-timer tweaks (disabledynamictick / useplatformtick) that are
+    /// currently SET in BCD. These degrade performance on AMD and were applied by older OPTIMIZER
+    /// versions; the app offers a one-click revert + reboot. Empty on non-AMD or when none are set.
+    /// </summary>
+    public List<KernelTuningSetting> GetActivePlatformTimerTweaksToFix() =>
+        SelectActivePlatformTimerTweaks(CpuCapabilities.PlatformTimerTweaksHarmful, ReadCurrentValues());
+
+    /// <summary>
+    /// Pure selection so the policy is unit-testable: the platform-timer settings that are both
+    /// flagged harmful for this CPU and currently enabled in the supplied BCD values.
+    /// </summary>
+    internal static List<KernelTuningSetting> SelectActivePlatformTimerTweaks(
+        bool harmful, IReadOnlyDictionary<string, string?> currentValues)
+    {
+        if (!harmful) return new List<KernelTuningSetting>();
+
+        return AllSettings
+            .Where(s => s.PlatformTimerTweak
+                && currentValues.TryGetValue(s.BcdKey, out var value)
+                && IsEnabledBcdValue(value))
+            .ToList();
+    }
+
+    private static bool IsEnabledBcdValue(string? value) =>
+        !string.IsNullOrEmpty(value)
+        && (value.Equals("Yes", StringComparison.OrdinalIgnoreCase)
+            || value.Equals("true", StringComparison.OrdinalIgnoreCase)
+            || value.Trim() == "1");
+
+    // ── Helpers ───────────────────────────────────────────────────────────────
+
+    private static (bool Success, string Output) RunBcdedit(string arguments)
+    {
+        try
+        {
+            var result = ProcessRunner.Run(NativeInterop.SystemExePath("bcdedit.exe"), arguments, 15_000);
+            if (!result.Exited && !result.TimedOut)
+                return (false, "Failed to start bcdedit.exe");
+
+            if (result.Exited && result.ExitCode == 0)
+                return (true, result.StdOut);
+
+            // Non-zero exit or timeout (child killed): report failure with stderr, falling back to stdout.
+            return (false, !string.IsNullOrEmpty(result.StdErr) ? result.StdErr : result.StdOut);
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.Message);
+        }
+    }
+
+    private static bool IsServiceRunning(string serviceName)
+    {
+        try
+        {
+            using var sc = new ServiceController(serviceName);
+            return sc.Status == ServiceControllerStatus.Running;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+}
