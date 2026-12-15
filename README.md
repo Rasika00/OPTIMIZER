@@ -1,16 +1,19 @@
-# OPTIMIZER
+# OPTIMIZER v2.0
 
-**Windows Game Optimizer with Integrated Magpie DirectX FSR Upscaling**  
+**Automated, Hardware-Aware `.NET 8` Windows Game Optimizer**  
 Created by **HMR Priyanath**
 
-## Features
-- **Automatic Game Boost:** Switches to High Performance power plan, raises game CPU priority, pauses non-essential background services, and applies Windows Efficiency Mode while gaming — cleanly reverting everything when the game exits.
-- **Magpie FSR Upscaler Sidecar:** Pre-compiled Magpie binaries (`tools/Magpie/Magpie.exe`) auto-launch minimized in the background when a game with Magpie FSR enabled starts, and close cleanly on game exit.
-- **Per-Game Controls:** Browse and add any `.exe` to **My Games**, and independently toggle **System Boost** and **Magpie FSR Upscaling** per game.
-- **Modern Dark Gaming UI:** Deep charcoal dark interface with left-sidebar navigation (**Dashboard**, **My Games**, **Optimizations**, **Settings / About**) and system tray integration.
+## Core Architecture
+- **`HardwareProfiler`**: Queries real GPU model & 64-bit dedicated VRAM via DXGI, CPU cores/clock, available RAM, Game Mode, and HAGS status; classifies hardware into `IntegratedLowEnd`, `LowEnd`, `MidRange`, or `HighEnd`.
+- **`GameConfigManager` & `UnrealIniTuner`**: Auto-detects Steam, Epic, and Xbox games (or any `.exe`), identifies Unreal Engine 4/5 (`GameUserSettings.ini`, `Engine.ini`, `Scalability.ini`), creates original + timestamped backups, and applies progressive tuning (**Balanced → Low → Ultra-Low → Potato**).
+- **`IniDocument`**: Lossless INI parser/writer preserving comments, blank lines, Unreal `+`/`-` array keys, and atomic file replacement (UTF-8 without BOM).
+- **`SystemOptimizer`**: Switches Windows Power Plan (Ultimate → High Performance → Modern Standby Best Performance), enables Windows Game Mode, raises launched game priority to `High` (never `Realtime`) + `HighQoS`, manages optional bundled Magpie FSR sidecar (`tools/Magpie/`), and keeps OPTIMIZER under 50 MB RAM with zero background polling during gameplay.
+- **`TelemetryMonitor`**: Captures real Average FPS & 1% Low FPS via kernel **ETW DXGI** Present events (same telemetry source as PresentMon) and drives the automatic step-down feedback loop (**Still Lagging? Optimize Deeper**).
+- **One-Click Restore & `changes.log`**: Restores exact original backed-up config files & Windows Power Plan, with every change logged to `%AppData%\OPTIMIZER\changes.log`.
 
-## Build
+## Build & Test
 ```powershell
 dotnet restore OPTIMIZER.sln
 dotnet build OPTIMIZER.sln
+dotnet test src\OPTIMIZER.Tests\OPTIMIZER.Tests.csproj
 ```

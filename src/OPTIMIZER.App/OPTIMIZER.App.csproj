@@ -5,22 +5,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Hardcodet.NotifyIcon.Wpf" Version="2.0.1" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Tray and application icons -->
-    <Resource Include="Assets\Icons\tray-idle-dark.ico" />
-    <Resource Include="Assets\Icons\tray-idle-light.ico" />
-    <Resource Include="Assets\Icons\tray-active-dark.ico" />
-    <Resource Include="Assets\Icons\tray-active-light.ico" />
-    <Resource Include="Assets\Icons\tray-paused-dark.ico" />
-    <Resource Include="Assets\Icons\tray-paused-light.ico" />
-    <Resource Include="Assets\Icons\tray-warning-dark.ico" />
-    <Resource Include="Assets\Icons\tray-warning-light.ico" />
-    <Resource Include="Assets\Icons\tray-error-dark.ico" />
-    <Resource Include="Assets\Icons\tray-error-light.ico" />
+    <Resource Include="Assets\Icons\app-icon.ico" />
   </ItemGroup>
 
   <ItemGroup>
@@ -33,7 +22,8 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <RollForward>Major</RollForward>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
@@ -41,40 +31,21 @@
     <RootNamespace>OPTIMIZER.App</RootNamespace>
     <StartupObject>OPTIMIZER.App.Program</StartupObject>
 
-    <!-- Application icon (shown in Explorer and taskbar) -->
     <ApplicationIcon>Assets\Icons\app-icon.ico</ApplicationIcon>
-
-    <!-- requireAdministrator: Windows shows its own elevation prompt at start. -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
 
-    <!-- Assembly metadata (shown in exe file properties) -->
     <AssemblyTitle>OPTIMIZER</AssemblyTitle>
     <Product>OPTIMIZER</Product>
     <Authors>HMR Priyanath</Authors>
     <Company>HMR Priyanath</Company>
-    <Description>Windows Game Optimizer with Integrated Magpie FSR Upscaling by HMR Priyanath</Description>
+    <Description>Automated Hardware-Aware Windows Game Optimizer by HMR Priyanath</Description>
     <Copyright>Copyright (c) 2026 HMR Priyanath. All rights reserved.</Copyright>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>2.0.0</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <FileVersion>2.0.0.0</FileVersion>
 
-    <!-- Publish configuration -->
-    <PublishSingleFile>true</PublishSingleFile>
-    <SelfContained>true</SelfContained>
-    <PublishTrimmed>false</PublishTrimmed>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <PublishReadyToRun>true</PublishReadyToRun>
-    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
   </PropertyGroup>
-
-  <Target Name="_DeduplicateResolvedFileToPublish" BeforeTargets="_PrepareForReadyToRunCompilation">
-    <RemoveDuplicates Inputs="@(ResolvedFileToPublish)">
-      <Output TaskParameter="Filtered" ItemName="_DedupedResolvedFileToPublish" />
-    </RemoveDuplicates>
-    <ItemGroup>
-      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" />
-      <ResolvedFileToPublish Include="@(_DedupedResolvedFileToPublish)" />
-    </ItemGroup>
-  </Target>
 
 </Project>
