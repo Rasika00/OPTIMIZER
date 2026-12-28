@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Windows;
+using OPTIMIZER.App.Themes;
 using OPTIMIZER.App.Views;
 using OPTIMIZER.Core.Session;
 
@@ -34,6 +35,8 @@ public partial class App : Application
         };
 
         Coordinator = new OptimizationCoordinator();
+        var prefs = Coordinator.ConfigManager.LoadPreferences();
+        ThemeManager.ApplyTheme(prefs.ThemeName);
 
         var window = new MainWindow();
         MainWindow = window;

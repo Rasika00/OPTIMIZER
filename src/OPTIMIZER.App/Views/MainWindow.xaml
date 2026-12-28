@@ -2,421 +2,824 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:OPTIMIZER.App.ViewModels"
+        xmlns:hud="clr-namespace:OPTIMIZER.App.Controls"
         Title="OPTIMIZER — Hardware-Aware Game Optimizer by HMR Priyanath"
-        Width="1160"
-        Height="740"
-        MinWidth="940"
-        MinHeight="620"
+        Width="1200"
+        Height="780"
+        MinWidth="960"
+        MinHeight="640"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource BgCanvasBrush}"
-        Foreground="{StaticResource TextPrimaryBrush}"
+        Background="{DynamicResource BgCanvasBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
         WindowStyle="None"
         AllowsTransparency="False"
         ResizeMode="CanResize">
 
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="42"
+        <WindowChrome CaptionHeight="40"
                       ResizeBorderThickness="6"
                       GlassFrameThickness="0"
                       CornerRadius="0" />
     </WindowChrome.WindowChrome>
 
-    <Border BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1">
+    <Border BorderBrush="{DynamicResource BorderStrongBrush}" BorderThickness="1">
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="236" />
+                <ColumnDefinition Width="248" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- Left Sidebar -->
+            <!-- ════════════════════ LEFT TACTICAL SIDEBAR ════════════════════ -->
             <Border Grid.Column="0"
-                    Background="{StaticResource BgSidebarBrush}"
-                    BorderBrush="{StaticResource BorderSubtleBrush}"
+                    Background="{DynamicResource BgSidebarBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
                     BorderThickness="0,0,1,0">
                 <DockPanel LastChildFill="True">
 
-                    <!-- Brand Header -->
-                    <StackPanel DockPanel.Dock="Top" Margin="20,24,20,22">
-                        <StackPanel Orientation="Horizontal">
-                            <Border Width="38" Height="38" CornerRadius="10" Background="{StaticResource BrandAccentGradient}" Margin="0,0,12,0">
-                                <TextBlock Text="O"
-                                           FontFamily="{StaticResource DisplayFont}"
-                                           FontSize="20"
-                                           FontWeight="ExtraBold"
-                                           Foreground="#090C12"
-                                           HorizontalAlignment="Center"
-                                           VerticalAlignment="Center" />
-                            </Border>
-                            <StackPanel VerticalAlignment="Center">
+                    <!-- HYDRA-Inspired Brand Header -->
+                    <StackPanel DockPanel.Dock="Top" Margin="18,18,18,16">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <hud:HydraRadarReticle Width="44"
+                                                   Height="44"
+                                                   IsActive="{Binding IsGameRunning}"
+                                                   PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                                   SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                                   GridBrush="{DynamicResource BorderStrongBrush}"
+                                                   Margin="0,0,11,0" />
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="OPTIMIZER"
-                                           FontFamily="{StaticResource DisplayFont}"
-                                           FontSize="17"
-                                           FontWeight="ExtraBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}" />
-                                <TextBlock Text="by HMR Priyanath"
-                                           FontSize="11"
-                                           Foreground="{StaticResource AccentCyanBrush}"
+                                           FontFamily="{DynamicResource DisplayFont}"
+                                           FontSize="20"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource AccentEmeraldBrush}" />
+                                <TextBlock Text="TACTICAL HUD // V2.0"
+                                           FontFamily="{DynamicResource MonoFont}"
+                                           FontSize="9.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentCyanBrush}"
                                            Margin="0,1,0,0" />
+                                <TextBlock Text="BY HMR PRIYANATH"
+                                           FontFamily="{DynamicResource MonoFont}"
+                                           FontSize="8.5"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           Margin="0,2,0,0" />
                             </StackPanel>
-                        </StackPanel>
+                        </Grid>
+
+                        <hud:HydraChevronStrip Height="10"
+                                               Margin="0,12,0,0"
+                                               PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                               SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                               TrackBrush="{DynamicResource HudTrackBrush}" />
                     </StackPanel>
 
-                    <!-- Bottom Footprint + Tier Status Pill -->
-                    <Border DockPanel.Dock="Bottom"
-                            Margin="14,0,14,16"
-                            Padding="12,10"
-                            CornerRadius="10"
-                            Background="{StaticResource BgInsetBrush}"
-                            BorderBrush="{StaticResource BorderSubtleBrush}"
-                            BorderThickness="1">
+                    <!-- Bottom Tactical Footprint & Tier Diagnostics Module -->
+                    <ContentControl DockPanel.Dock="Bottom"
+                                    Style="{DynamicResource HudCardStyle}"
+                                    Background="{DynamicResource BgInsetBrush}"
+                                    Padding="12,10"
+                                    Margin="14,0,14,14">
                         <StackPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="7" Height="7" Fill="{StaticResource AccentEmeraldBrush}" VerticalAlignment="Center" Margin="0,0,7,0" />
-                                <TextBlock Text="{Binding HardwareTierName}"
-                                           FontSize="11.5"
-                                           FontWeight="SemiBold"
-                                           Foreground="{StaticResource TextPrimaryBrush}"
-                                           TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                            <TextBlock Text="{Binding OwnMemoryText}"
-                                       FontSize="10.5"
-                                       Foreground="{StaticResource AccentCyanBrush}"
-                                       Margin="14,3,0,0" />
+                            <DockPanel Margin="0,0,0,6">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Rectangle Width="6" Height="6" Fill="{DynamicResource AccentCyanBrush}" Margin="0,0,6,0" />
+                                    <TextBlock Text="UNIT DIAGNOSTICS"
+                                               FontFamily="{DynamicResource MonoFont}"
+                                               FontSize="9.5"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource TextMutedBrush}" />
+                                </StackPanel>
+                                <TextBlock DockPanel.Dock="Right"
+                                           Text="{Binding HardwareTierCode}"
+                                           FontFamily="{DynamicResource MonoFont}"
+                                           FontSize="10"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource AccentCyanBrush}"
+                                           HorizontalAlignment="Right" />
+                            </DockPanel>
+
+                            <TextBlock Text="{Binding HardwareTierName}"
+                                       FontFamily="{DynamicResource DisplayFont}"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AccentEmeraldBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+
+                            <DockPanel Margin="0,6,0,4">
+                                <TextBlock Text="{Binding OwnMemoryText}"
+                                           FontFamily="{DynamicResource MonoFont}"
+                                           FontSize="10"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock DockPanel.Dock="Right"
+                                           Text="&lt;50MB"
+                                           FontFamily="{DynamicResource MonoFont}"
+                                           FontSize="9"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           HorizontalAlignment="Right" />
+                            </DockPanel>
+
+                            <hud:HydraSegmentedBar Height="7"
+                                                   SegmentCount="14"
+                                                   SegmentGap="2"
+                                                   Progress="{Binding OwnMemoryRatio}"
+                                                   PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                                   SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                                   TrackBrush="{DynamicResource HudTrackBrush}" />
                         </StackPanel>
-                    </Border>
+                    </ContentControl>
 
-                    <!-- 4 Navigation Items -->
+                    <!-- 4 Numbered HUD Navigation Items -->
                     <StackPanel Margin="0,4,0,0">
-                        <TextBlock Text="WORKFLOW"
-                                   FontSize="10.5"
-                                   FontWeight="SemiBold"
-                                   Foreground="{StaticResource TextMutedBrush}"
-                                   Margin="24,0,0,8" />
+                        <TextBlock Text="00 // MODULES"
+                                   FontFamily="{DynamicResource MonoFont}"
+                                   FontSize="9.5"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   Margin="22,0,0,8" />
 
-                        <RadioButton Style="{StaticResource SidebarNavButtonStyle}"
+                        <RadioButton Style="{DynamicResource SidebarNavButtonStyle}"
                                      IsChecked="{Binding IsDashboardSelected, Mode=OneWay}"
                                      Command="{Binding NavigateCommand}"
                                      CommandParameter="{x:Static vm:NavSection.Dashboard}">
                             <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="01"
+                                           FontFamily="{DynamicResource MonoFont}"
+                                           FontSize="10.5"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource AccentCyanBrush}"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,9,0" />
                                 <Path Data="M3,13H11V3H3V13M3,21H11V15H3V21M13,21H21V11H13V21M13,3V9H21V3H13Z"
                                       Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
-                                      Width="16" Height="16" Stretch="Uniform" Margin="0,0,12,0" VerticalAlignment="Center" />
-                                <TextBlock Text="Dashboard" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                      Width="14" Height="14" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                <TextBlock Text="DASHBOARD" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
                             </StackPanel>
                         </RadioButton>
 
-                        <RadioButton Style="{StaticResource SidebarNavButtonStyle}"
+                        <RadioButton Style="{DynamicResource SidebarNavButtonStyle}"
                                      IsChecked="{Binding IsMyGamesSelected, Mode=OneWay}"
                                      Command="{Binding NavigateCommand}"
                                      CommandParameter="{x:Static vm:NavSection.MyGames}">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Data="M7.97,16L5,19C4.67,19.3 4.23,19.5 3.75,19.5A1.75,1.75 0 0,1 2,17.75V17.5L3,10.12C3.21,7.81 5.14,6 7.5,6H16.5C18.86,6 20.79,7.81 21,10.12L22,17.5V17.75A1.75,1.75 0 0,1 20.25,19.5C19.77,19.5 19.33,19.3 19,19L16.03,16H7.97Z"
-                                      Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
-                                      Width="16" Height="16" Stretch="Uniform" Margin="0,0,12,0" VerticalAlignment="Center" />
-                                <TextBlock Text="My Games" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
-                            </StackPanel>
+                            <DockPanel LastChildFill="True">
+                                <Border DockPanel.Dock="Right"
+                                        Background="{DynamicResource AccentCyanSoftBrush}"
+                                        BorderBrush="{DynamicResource AccentCyanBrush}"
+                                        BorderThickness="1"
+                                        Padding="5,1"
+                                        Margin="0,0,12,0"
+                                        VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding GameCountText}"
+                                               FontFamily="{DynamicResource MonoFont}"
+                                               FontSize="9.5"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource AccentCyanBrush}" />
+                                </Border>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="02"
+                                               FontFamily="{DynamicResource MonoFont}"
+                                               FontSize="10.5"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource AccentCyanBrush}"
+                                               VerticalAlignment="Center"
+                                               Margin="0,0,9,0" />
+                                    <Path Data="M7.97,16L5,19C4.67,19.3 4.23,19.5 3.75,19.5A1.75,1.75 0 0,1 2,17.75V17.5L3,10.12C3.21,7.81 5.14,6 7.5,6H16.5C18.86,6 20.79,7.81 21,10.12L22,17.5V17.75A1.75,1.75 0 0,1 20.25,19.5C19.77,19.5 19.33,19.3 19,19L16.03,16H7.97Z"
+                                          Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
+                                          Width="14" Height="14" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="MY GAMES" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                </StackPanel>
+                            </DockPanel>
                         </RadioButton>
 
-                        <RadioButton Style="{StaticResource SidebarNavButtonStyle}"
+                        <RadioButton Style="{DynamicResource SidebarNavButtonStyle}"
                                      IsChecked="{Binding IsChangesLogSelected, Mode=OneWay}"
                                      Command="{Binding NavigateCommand}"
                                      CommandParameter="{x:Static vm:NavSection.ChangesLog}">
                             <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="03"
+                                           FontFamily="{DynamicResource MonoFont}"
+                                           FontSize="10.5"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource AccentCyanBrush}"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,9,0" />
                                 <Path Data="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M16,18H8V16H16V18M16,14H8V12H16V14M13,9V3.5L18.5,9H13Z"
                                       Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
-                                      Width="16" Height="16" Stretch="Uniform" Margin="0,0,12,0" VerticalAlignment="Center" />
-                                <TextBlock Text="Changes Log" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                      Width="14" Height="14" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                <TextBlock Text="CHANGES LOG" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
                             </StackPanel>
                         </RadioButton>
 
-                        <RadioButton Style="{StaticResource SidebarNavButtonStyle}"
+                        <RadioButton Style="{DynamicResource SidebarNavButtonStyle}"
                                      IsChecked="{Binding IsSettingsSelected, Mode=OneWay}"
                                      Command="{Binding NavigateCommand}"
                                      CommandParameter="{x:Static vm:NavSection.SettingsAbout}">
                             <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="04"
+                                           FontFamily="{DynamicResource MonoFont}"
+                                           FontSize="10.5"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource AccentCyanBrush}"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,9,0" />
                                 <Path Data="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"
                                       Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"
-                                      Width="16" Height="16" Stretch="Uniform" Margin="0,0,12,0" VerticalAlignment="Center" />
-                                <TextBlock Text="Settings / About" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
+                                      Width="14" Height="14" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                <TextBlock Text="SETTINGS / ABOUT" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}" />
                             </StackPanel>
                         </RadioButton>
                     </StackPanel>
                 </DockPanel>
             </Border>
 
-            <!-- Right Content Area -->
-            <Grid Grid.Column="1" Background="{StaticResource BgCanvasBrush}">
+            <!-- ════════════════════ RIGHT TELEMETRY WORKSPACE ════════════════════ -->
+            <Grid Grid.Column="1" Background="{DynamicResource CanvasGridBrush}">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="42" />
+                    <RowDefinition Height="40" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <!-- Custom Title Bar -->
-                <Grid Grid.Row="0" Background="Transparent">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
-                        <Button Style="{StaticResource WindowControlButtonStyle}" Content="—" Click="OnMinimizeClick" ToolTip="Minimize" />
-                        <Button Style="{StaticResource WindowControlButtonStyle}" Content="□" Click="OnMaximizeClick" ToolTip="Maximize / Restore" />
-                        <Button Style="{StaticResource WindowCloseButtonStyle}" Content="✕" Click="OnCloseClick" ToolTip="Close" />
+                <!-- Custom Tactical Title Bar -->
+                <Grid Grid.Row="0" Background="{DynamicResource BgSidebarBrush}">
+                    <Border BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1" />
+                    <DockPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0">
+                            <Rectangle Width="5" Height="12" Fill="{DynamicResource AccentCyanBrush}" Margin="0,0,8,0" />
+                            <TextBlock Text="SYS.OPT // DXGI KERNEL TELEMETRY"
+                                       FontFamily="{DynamicResource MonoFont}"
+                                       FontSize="10"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       VerticalAlignment="Center" />
+                            <hud:HydraSegmentedBar Width="74"
+                                                   Height="7"
+                                                   SegmentCount="10"
+                                                   SegmentGap="2"
+                                                   Progress="0.7"
+                                                   Margin="12,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                                   SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                                   TrackBrush="{DynamicResource HudTrackBrush}" />
+                        </StackPanel>
+
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button Style="{DynamicResource SecondaryButtonStyle}"
+                                    Content="{Binding ThemeToggleLabel}"
+                                    Command="{Binding ToggleThemeCommand}"
+                                    WindowChrome.IsHitTestVisibleInChrome="True"
+                                    FontFamily="{DynamicResource MonoFont}"
+                                    FontSize="10"
+                                    Padding="10,4"
+                                    Height="24"
+                                    Margin="0,0,12,0"
+                                    ToolTip="Switch between Hydra HUD and Modern Dark themes" />
+                            <Button Style="{DynamicResource WindowControlButtonStyle}" Content="—" Click="OnMinimizeClick" ToolTip="Minimize" />
+                            <Button Style="{DynamicResource WindowControlButtonStyle}" Content="□" Click="OnMaximizeClick" ToolTip="Maximize / Restore" />
+                            <Button Style="{DynamicResource WindowCloseButtonStyle}" Content="✕" Click="OnCloseClick" ToolTip="Close" />
+                        </StackPanel>
+                    </DockPanel>
+                </Grid>
+
+                <!-- Page Header + HYDRA Hex Telemetry Cluster -->
+                <Grid Grid.Row="1" Margin="24,10,24,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding PageTitle}"
+                                       FontFamily="{DynamicResource DisplayFont}"
+                                       FontSize="24"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource AccentEmeraldBrush}" />
+                            <TextBlock Text="// LIVE"
+                                       FontFamily="{DynamicResource MonoFont}"
+                                       FontSize="11"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource AccentCyanBrush}"
+                                       VerticalAlignment="Bottom"
+                                       Margin="10,0,0,4" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding PageSubtitle}"
+                                   FontFamily="{DynamicResource MonoFont}"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Margin="0,2,0,0" />
+                    </StackPanel>
+
+                    <!-- Top-Right HYDRA Hexagonal Metrics Cluster -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <hud:HydraHexBadge Width="50" Height="50"
+                                           ValueText="{Binding VramGbBadge}"
+                                           Caption="VRAM"
+                                           PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                           SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                           FillBrush="{DynamicResource BgInsetBrush}"
+                                           MutedTextBrush="{DynamicResource TextMutedBrush}"
+                                           Margin="0,0,6,0"
+                                           ToolTip="{Binding VramSummary}" />
+                        <hud:HydraHexBadge Width="50" Height="50"
+                                           ValueText="{Binding CpuCoreCountBadge}"
+                                           Caption="CORE"
+                                           PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                           SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                           FillBrush="{DynamicResource BgInsetBrush}"
+                                           MutedTextBrush="{DynamicResource TextMutedBrush}"
+                                           Margin="0,0,6,0"
+                                           ToolTip="{Binding CpuSummary}" />
+                        <hud:HydraHexBadge Width="50" Height="50"
+                                           ValueText="{Binding RamFreeBadge}"
+                                           Caption="FREE"
+                                           PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                           SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                           FillBrush="{DynamicResource BgInsetBrush}"
+                                           MutedTextBrush="{DynamicResource TextMutedBrush}"
+                                           Margin="0,0,6,0"
+                                           ToolTip="{Binding RamSummary}" />
+                        <hud:HydraHexBadge Width="50" Height="50"
+                                           ValueText="{Binding GameCountText}"
+                                           Caption="LIB"
+                                           PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                           SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                           FillBrush="{DynamicResource BgInsetBrush}"
+                                           MutedTextBrush="{DynamicResource TextMutedBrush}"
+                                           ToolTip="Registered games in OPTIMIZER library" />
                     </StackPanel>
                 </Grid>
 
-                <!-- Page Header -->
-                <StackPanel Grid.Row="1" Margin="28,2,28,12">
-                    <TextBlock Text="{Binding PageTitle}" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="Bold" />
-                    <TextBlock Text="{Binding PageSubtitle}" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,2,0,0" />
-                </StackPanel>
-
-                <!-- Live Status Strip -->
+                <!-- Live Tactical Status Strip -->
                 <Border Grid.Row="2"
-                        Margin="28,0,28,14"
-                        Padding="14,9"
-                        CornerRadius="8"
-                        Background="{StaticResource BgCardBrush}"
-                        BorderBrush="{StaticResource BorderSubtleBrush}"
+                        Margin="24,0,24,10"
+                        Padding="12,6"
+                        Background="{DynamicResource BgInsetBrush}"
+                        BorderBrush="{DynamicResource BorderStrongBrush}"
                         BorderThickness="1">
                     <DockPanel>
-                        <Ellipse DockPanel.Dock="Left" Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,10,0">
-                            <Ellipse.Style>
-                                <Style TargetType="Ellipse">
-                                    <Setter Property="Fill" Value="{StaticResource AccentCyanBrush}" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsGameRunning}" Value="True">
-                                            <Setter Property="Fill" Value="{StaticResource AccentEmeraldBrush}" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Ellipse.Style>
-                        </Ellipse>
-                        <TextBlock Text="{Binding StatusBannerText}" FontSize="12.5" Foreground="{StaticResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                            <Rectangle Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,8,0">
+                                <Rectangle.Style>
+                                    <Style TargetType="Rectangle">
+                                        <Setter Property="Fill" Value="{DynamicResource AccentCyanBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsGameRunning}" Value="True">
+                                                <Setter Property="Fill" Value="{DynamicResource AccentEmeraldBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Rectangle.Style>
+                            </Rectangle>
+                            <TextBlock Text="STATUS //"
+                                       FontFamily="{DynamicResource MonoFont}"
+                                       FontSize="10.5"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource AccentCyanBrush}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <hud:HydraSegmentedBar DockPanel.Dock="Right"
+                                               Width="112"
+                                               Height="9"
+                                               SegmentCount="16"
+                                               SegmentGap="2"
+                                               ShowFrame="True"
+                                               Progress="0.62"
+                                               Margin="12,0,0,0"
+                                               VerticalAlignment="Center"
+                                               PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                               SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                               TrackBrush="{DynamicResource HudTrackBrush}"
+                                               FrameBrush="{DynamicResource BorderStrongBrush}" />
+
+                        <TextBlock Text="{Binding StatusBannerText}"
+                                   FontFamily="{DynamicResource MonoFont}"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
                     </DockPanel>
                 </Border>
 
                 <!-- ════════════════════ VIEW 1: DASHBOARD ════════════════════ -->
                 <ScrollViewer Grid.Row="3"
-                              Margin="28,0,22,16"
+                              Margin="24,0,18,16"
                               VerticalScrollBarVisibility="Auto"
                               Visibility="{Binding IsDashboardSelected, Converter={StaticResource BoolToVis}}">
                     <StackPanel Margin="0,0,6,12">
 
-                        <!-- Hardware Profile Card -->
-                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
+                        <!-- MODULE 01: Hardware Telemetry Profile -->
+                        <ContentControl Style="{DynamicResource HudCardStyle}" Padding="14,12" Margin="0,0,0,10">
                             <StackPanel>
-                                <DockPanel Margin="0,0,0,14">
+                                <DockPanel Margin="0,0,0,9">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBlock Text="Detected Hardware Profile" FontFamily="{StaticResource DisplayFont}" FontSize="15.5" FontWeight="Bold" VerticalAlignment="Center" />
-                                        <Border Background="{StaticResource AccentCyanSoftBrush}" CornerRadius="6" Padding="9,3" Margin="10,0,0,0">
-                                            <TextBlock Text="{Binding HardwareTierName}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
+                                        <TextBlock Text="01 //"
+                                                   FontFamily="{DynamicResource MonoFont}"
+                                                   FontSize="12"
+                                                   FontWeight="Bold"
+                                                   Foreground="{DynamicResource AccentCyanBrush}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,7,0" />
+                                        <TextBlock Text="DETECTED HARDWARE PROFILE"
+                                                   FontFamily="{DynamicResource DisplayFont}"
+                                                   FontSize="15"
+                                                   FontWeight="Bold"
+                                                   VerticalAlignment="Center" />
+                                        <Border Background="{DynamicResource AccentCyanSoftBrush}"
+                                                BorderBrush="{DynamicResource AccentCyanBrush}"
+                                                BorderThickness="1"
+                                                Padding="8,2"
+                                                Margin="10,0,0,0">
+                                            <TextBlock Text="{Binding HardwareTierName}"
+                                                       FontFamily="{DynamicResource MonoFont}"
+                                                       FontSize="10.5"
+                                                       FontWeight="Bold"
+                                                       Foreground="{DynamicResource AccentCyanBrush}" />
                                         </Border>
-                                        <Border Background="{StaticResource AccentEmeraldSoftBrush}" CornerRadius="6" Padding="9,3" Margin="8,0,0,0">
-                                            <TextBlock Text="{Binding RecommendedBaselineText}" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource AccentEmeraldBrush}" />
+                                        <Border Background="{DynamicResource AccentEmeraldSoftBrush}"
+                                                BorderBrush="{DynamicResource AccentEmeraldBrush}"
+                                                BorderThickness="1"
+                                                Padding="8,2"
+                                                Margin="8,0,0,0">
+                                            <TextBlock Text="{Binding RecommendedBaselineText}"
+                                                       FontFamily="{DynamicResource MonoFont}"
+                                                       FontSize="10.5"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource AccentEmeraldBrush}" />
                                         </Border>
                                     </StackPanel>
-                                    <Button Style="{StaticResource SecondaryButtonStyle}"
-                                            Content="Refresh Specs"
+                                    <Button Style="{DynamicResource SecondaryButtonStyle}"
+                                            Content="REFRESH SPECS"
                                             Command="{Binding RefreshHardwareCommand}"
                                             HorizontalAlignment="Right"
                                             Padding="12,5"
-                                            FontSize="12" />
+                                            FontSize="11.5" />
                                 </DockPanel>
 
                                 <UniformGrid Columns="3">
-                                    <Border Background="{StaticResource BgInsetBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,6,0">
+                                    <Border Style="{DynamicResource HudInsetBorderStyle}" Margin="0,0,6,0">
                                         <StackPanel>
-                                            <TextBlock Text="GPU (DXGI)" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                                            <DockPanel>
+                                                <TextBlock Text="GPU // DXGI" FontFamily="{DynamicResource MonoFont}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" />
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding VramGbBadge}" FontFamily="{DynamicResource MonoFont}" FontSize="10" Foreground="{DynamicResource AccentEmeraldBrush}" HorizontalAlignment="Right" />
+                                            </DockPanel>
                                             <TextBlock Text="{Binding GpuName}" FontSize="13.5" FontWeight="SemiBold" Margin="0,5,0,3" TextTrimming="CharacterEllipsis" ToolTip="{Binding GpuName}" />
-                                            <TextBlock Text="{Binding VramSummary}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding VramSummary}" FontFamily="{DynamicResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                            <hud:HydraSegmentedBar Height="6" SegmentCount="18" SegmentGap="2" Progress="{Binding VramRatio}"
+                                                                   PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                                                   SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                                                   TrackBrush="{DynamicResource HudTrackBrush}" />
                                         </StackPanel>
                                     </Border>
 
-                                    <Border Background="{StaticResource BgInsetBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="6,0,6,0">
+                                    <Border Style="{DynamicResource HudInsetBorderStyle}" Margin="6,0,6,0">
                                         <StackPanel>
-                                            <TextBlock Text="PROCESSOR" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                                            <DockPanel>
+                                                <TextBlock Text="PROCESSOR // CPU" FontFamily="{DynamicResource MonoFont}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" />
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding CpuCoreCountBadge}" FontFamily="{DynamicResource MonoFont}" FontSize="10" Foreground="{DynamicResource AccentEmeraldBrush}" HorizontalAlignment="Right" />
+                                            </DockPanel>
                                             <TextBlock Text="{Binding CpuSummary}" FontSize="12.5" FontWeight="SemiBold" Margin="0,5,0,3" TextWrapping="Wrap" />
-                                            <TextBlock Text="{Binding GameModeStatusText}" FontSize="11.5" Foreground="{StaticResource AccentEmeraldBrush}" />
+                                            <TextBlock Text="{Binding GameModeStatusText}" FontFamily="{DynamicResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource AccentEmeraldBrush}" Margin="0,0,0,8" />
+                                            <hud:HydraSegmentedBar Height="6" SegmentCount="18" SegmentGap="2" Progress="{Binding CpuCoreRatio}"
+                                                                   PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                                                   SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                                                   TrackBrush="{DynamicResource HudTrackBrush}" />
                                         </StackPanel>
                                     </Border>
 
-                                    <Border Background="{StaticResource BgInsetBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="6,0,0,0">
+                                    <Border Style="{DynamicResource HudInsetBorderStyle}" Margin="6,0,0,0">
                                         <StackPanel>
-                                            <TextBlock Text="SYSTEM MEMORY" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                                            <DockPanel>
+                                                <TextBlock Text="SYSTEM MEMORY" FontFamily="{DynamicResource MonoFont}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" />
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding RamFreeBadge}" FontFamily="{DynamicResource MonoFont}" FontSize="10" Foreground="{DynamicResource AccentEmeraldBrush}" HorizontalAlignment="Right" />
+                                            </DockPanel>
                                             <TextBlock Text="{Binding RamSummary}" FontSize="13" FontWeight="SemiBold" Margin="0,5,0,3" />
-                                            <TextBlock Text="{Binding HagsStatusText}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBlock Text="{Binding HagsStatusText}" FontFamily="{DynamicResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,8" />
+                                            <hud:HydraSegmentedBar Height="6" SegmentCount="18" SegmentGap="2" Progress="{Binding RamUsedRatio}"
+                                                                   PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                                                   SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                                                   TrackBrush="{DynamicResource HudTrackBrush}" />
                                         </StackPanel>
                                     </Border>
                                 </UniformGrid>
                             </StackPanel>
-                        </Border>
+                        </ContentControl>
 
-                        <!-- One-Click Optimize & Launch Hero Card -->
-                        <Border CornerRadius="14"
-                                Padding="22"
-                                Background="{StaticResource HeroCardGradient}"
-                                BorderBrush="{StaticResource BorderStrongBrush}"
-                                BorderThickness="1"
-                                Margin="0,0,0,16">
+                        <!-- MODULE 02: One-Click Optimization Hero Command Deck -->
+                        <ContentControl Style="{DynamicResource HudHeroCardStyle}" Padding="16,13" Margin="0,0,0,10">
                             <StackPanel>
-                                <DockPanel Margin="0,0,0,14">
-                                    <TextBlock Text="One-Click Automatic Game Optimization" FontFamily="{StaticResource DisplayFont}" FontSize="16.5" FontWeight="Bold" VerticalAlignment="Center" />
+                                <DockPanel Margin="0,0,0,7">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="02 //"
+                                                   FontFamily="{DynamicResource MonoFont}"
+                                                   FontSize="12"
+                                                   FontWeight="Bold"
+                                                   Foreground="{DynamicResource AccentCyanBrush}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,7,0" />
+                                        <TextBlock Text="ONE-CLICK OPTIMIZATION COMMAND DECK"
+                                                   FontFamily="{DynamicResource DisplayFont}"
+                                                   FontSize="16"
+                                                   FontWeight="Bold"
+                                                   Foreground="{DynamicResource AccentEmeraldBrush}"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                        <Button Style="{StaticResource SecondaryButtonStyle}" Content="Auto-Scan Games" Command="{Binding AutoScanGamesCommand}" Margin="0,0,8,0" Padding="12,6" FontSize="12" />
-                                        <Button Style="{StaticResource SecondaryButtonStyle}" Content="+ Add Game (.exe)" Command="{Binding AddGameExecutableCommand}" Padding="12,6" FontSize="12" />
+                                        <Button Style="{DynamicResource SecondaryButtonStyle}" Content="AUTO-SCAN GAMES" Command="{Binding AutoScanGamesCommand}" Margin="0,0,8,0" Padding="12,6" FontSize="11.5" />
+                                        <Button Style="{DynamicResource SecondaryButtonStyle}" Content="+ ADD GAME (.EXE)" Command="{Binding AddGameExecutableCommand}" Padding="12,6" FontSize="11.5" />
                                     </StackPanel>
                                 </DockPanel>
 
+                                <hud:HydraChevronStrip Height="10"
+                                                       Margin="0,0,0,10"
+                                                       PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                                       SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                                       TrackBrush="{DynamicResource HudTrackBrush}" />
+
                                 <!-- Empty prompt -->
-                                <Border Background="{StaticResource BgInsetBrush}"
-                                        BorderBrush="{StaticResource BorderSubtleBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="10"
+                                <Border Style="{DynamicResource HudInsetBorderStyle}"
                                         Padding="20"
                                         Visibility="{Binding HasNoGames, Converter={StaticResource BoolToVis}}">
                                     <StackPanel HorizontalAlignment="Center">
-                                        <TextBlock Text="No games added yet. Click '+ Add Game (.exe)' or 'Auto-Scan Games' to detect Unreal Engine / PC games and their config files automatically."
-                                                   FontSize="13" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" />
+                                        <TextBlock Text="NO TARGET LOCKED // CLICK '+ ADD GAME (.EXE)' OR 'AUTO-SCAN GAMES' TO DETECT UNREAL ENGINE / PC GAMES AND CONFIG FILES AUTOMATICALLY."
+                                                   FontFamily="{DynamicResource MonoFont}"
+                                                   FontSize="11.5"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   TextWrapping="Wrap"
+                                                   TextAlignment="Center" />
                                     </StackPanel>
                                 </Border>
 
                                 <!-- Selected Game Controls -->
                                 <StackPanel Visibility="{Binding HasSelectedGame, Converter={StaticResource BoolToVis}}">
-                                    <Grid Margin="0,0,0,16">
+                                    <Grid Margin="0,0,0,11">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="2*" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="2.1*" />
+                                            <ColumnDefinition Width="1.15*" />
+                                            <ColumnDefinition Width="0.95*" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
 
                                         <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Text="GAME" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
-                                            <ComboBox Style="{StaticResource DarkComboBoxStyle}"
+                                            <TextBlock Text="TARGET GAME" FontFamily="{DynamicResource MonoFont}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" Margin="0,0,0,5" />
+                                            <ComboBox Style="{DynamicResource DarkComboBoxStyle}"
                                                       ItemsSource="{Binding Games}"
                                                       SelectedItem="{Binding SelectedGame, Mode=TwoWay}"
                                                       DisplayMemberPath="Name" />
-                                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                                <Border Background="#20283D" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
-                                                    <TextBlock Text="{Binding SelectedGame.EngineBadge}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
+                                            <StackPanel Orientation="Horizontal" Margin="0,7,0,0">
+                                                <Border Background="{DynamicResource AccentCyanSoftBrush}" BorderBrush="{DynamicResource AccentCyanBrush}" BorderThickness="1" Padding="6,1" Margin="0,0,8,0">
+                                                    <TextBlock Text="{Binding SelectedGame.EngineBadge}" FontFamily="{DynamicResource MonoFont}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" />
                                                 </Border>
                                                 <TextBlock Text="{Binding SelectedGame.ConfigStatusText}"
-                                                           FontSize="11.5"
-                                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                                           FontFamily="{DynamicResource MonoFont}"
+                                                           FontSize="10.5"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"
                                                            VerticalAlignment="Center"
                                                            ToolTip="{Binding SelectedGame.ConfigDirectoryTooltip}" />
                                             </StackPanel>
                                         </StackPanel>
 
                                         <StackPanel Grid.Column="1" Margin="6,0,6,0">
-                                            <TextBlock Text="OPTIMIZATION TIER" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
-                                            <ComboBox Style="{StaticResource DarkComboBoxStyle}"
+                                            <TextBlock Text="OPTIMIZATION TIER" FontFamily="{DynamicResource MonoFont}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" Margin="0,0,0,5" />
+                                            <ComboBox Style="{DynamicResource DarkComboBoxStyle}"
                                                       ItemsSource="{Binding AvailableTiers}"
                                                       SelectedItem="{Binding SelectedGame.CurrentTier, Mode=TwoWay}" />
-                                            <TextBlock Text="{Binding SelectedGame.ResolutionScaleBadge}" FontSize="11.5" Foreground="{StaticResource AccentEmeraldBrush}" Margin="2,6,0,0" />
+                                            <hud:HydraSegmentedBar Height="6"
+                                                                   SegmentCount="12"
+                                                                   SegmentGap="2"
+                                                                   Progress="{Binding SelectedGame.ResolutionScaleProgress}"
+                                                                   Margin="0,8,0,0"
+                                                                   PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                                                   SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                                                   TrackBrush="{DynamicResource HudTrackBrush}" />
                                         </StackPanel>
 
-                                        <StackPanel Grid.Column="2" Margin="12,0,0,0">
-                                            <TextBlock Text="TARGET FPS" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,5" />
-                                            <ComboBox Style="{StaticResource DarkComboBoxStyle}"
+                                        <StackPanel Grid.Column="2" Margin="6,0,12,0">
+                                            <TextBlock Text="TARGET FPS" FontFamily="{DynamicResource MonoFont}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" Margin="0,0,0,5" />
+                                            <ComboBox Style="{DynamicResource DarkComboBoxStyle}"
                                                       ItemsSource="{Binding AvailableTargetFps}"
                                                       SelectedItem="{Binding SelectedGame.TargetFps, Mode=TwoWay}" />
-                                            <TextBlock Text="Used by FPS cap &amp; auto-adjust" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="2,6,0,0" />
+                                            <TextBlock Text="FPS CAP &amp; AUTO-STEP" FontFamily="{DynamicResource MonoFont}" FontSize="9.5" Foreground="{DynamicResource TextMutedBrush}" Margin="2,7,0,0" />
+                                        </StackPanel>
+
+                                        <!-- Live Target Scale + FPS Hex Modules -->
+                                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <hud:HydraHexBadge Width="54" Height="54"
+                                                               ValueText="{Binding SelectedGame.ResolutionScaleShortText}"
+                                                               Caption="SCALE"
+                                                               PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                                               SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                                               FillBrush="{DynamicResource BgInsetBrush}"
+                                                               MutedTextBrush="{DynamicResource TextMutedBrush}"
+                                                               Margin="0,0,6,0" />
+                                            <hud:HydraHexBadge Width="54" Height="54"
+                                                               ValueText="{Binding SelectedGame.TargetFpsText}"
+                                                               Caption="CAP"
+                                                               PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                                               SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                                               FillBrush="{DynamicResource BgInsetBrush}"
+                                                               MutedTextBrush="{DynamicResource TextMutedBrush}" />
                                         </StackPanel>
                                     </Grid>
 
                                     <!-- Primary Action Row -->
                                     <WrapPanel Orientation="Horizontal">
-                                        <Button Style="{StaticResource PrimaryButtonStyle}"
-                                                Content="Optimize &amp; Launch"
+                                        <Button Style="{DynamicResource PrimaryButtonStyle}"
+                                                Content="OPTIMIZE &amp; LAUNCH"
                                                 Command="{Binding OptimizeAndLaunchCommand}"
                                                 CommandParameter="{Binding SelectedGame}"
                                                 IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
-                                                MinWidth="175"
+                                                MinWidth="185"
                                                 Height="40"
-                                                Margin="0,0,10,8" />
+                                                Margin="0,0,10,6" />
 
-                                        <Button Style="{StaticResource EmeraldButtonStyle}"
-                                                Content="Apply Config Only"
+                                        <Button Style="{DynamicResource EmeraldButtonStyle}"
+                                                Content="APPLY CONFIG ONLY"
                                                 Command="{Binding ApplyConfigOnlyCommand}"
                                                 CommandParameter="{Binding SelectedGame}"
                                                 IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
                                                 Height="40"
-                                                Margin="0,0,10,8" />
+                                                Margin="0,0,10,6" />
 
-                                        <Button Style="{StaticResource AmberButtonStyle}"
-                                                Content="Still Lagging? Optimize Deeper"
+                                        <Button Style="{DynamicResource AmberButtonStyle}"
+                                                Content="STILL LAGGING? OPTIMIZE DEEPER"
                                                 Command="{Binding OptimizeDeeperCommand}"
                                                 CommandParameter="{Binding SelectedGame}"
                                                 IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
                                                 Height="40"
-                                                Margin="0,0,10,8" />
+                                                Margin="0,0,10,6" />
 
-                                        <Button Style="{StaticResource SecondaryButtonStyle}"
-                                                Content="Restore Defaults"
+                                        <Button Style="{DynamicResource SecondaryButtonStyle}"
+                                                Content="RESTORE DEFAULTS"
                                                 Command="{Binding RestoreDefaultsCommand}"
                                                 CommandParameter="{Binding SelectedGame}"
                                                 IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
                                                 Height="40"
-                                                Margin="0,0,0,8" />
+                                                Margin="0,0,0,6" />
                                     </WrapPanel>
                                 </StackPanel>
                             </StackPanel>
-                        </Border>
+                        </ContentControl>
 
-                        <!-- Performance Telemetry & Auto-Adjust Feedback Card -->
-                        <Border Style="{StaticResource CardBorderStyle}">
+                        <!-- MODULE 03: ETW DXGI Frame Telemetry with HYDRA Arc Gauges -->
+                        <ContentControl Style="{DynamicResource HudCardStyle}" Padding="14,12">
                             <StackPanel>
-                                <TextBlock Text="Performance Feedback Loop (ETW DXGI Frame Telemetry)"
-                                           FontFamily="{StaticResource DisplayFont}"
-                                           FontSize="15.5"
-                                           FontWeight="Bold"
-                                           Margin="0,0,0,12" />
+                                <DockPanel Margin="0,0,0,8">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="03 //"
+                                                   FontFamily="{DynamicResource MonoFont}"
+                                                   FontSize="12"
+                                                   FontWeight="Bold"
+                                                   Foreground="{DynamicResource AccentCyanBrush}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,0,7,0" />
+                                        <TextBlock Text="PERFORMANCE FEEDBACK LOOP (ETW DXGI TELEMETRY)"
+                                                   FontFamily="{DynamicResource DisplayFont}"
+                                                   FontSize="15"
+                                                   FontWeight="Bold"
+                                                   VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock DockPanel.Dock="Right"
+                                               Text="KERNEL PRESENTMON STREAM"
+                                               FontFamily="{DynamicResource MonoFont}"
+                                               FontSize="10"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               VerticalAlignment="Center"
+                                               HorizontalAlignment="Right" />
+                                </DockPanel>
 
-                                <UniformGrid Columns="3" Margin="0,0,0,12">
-                                    <Border Background="{StaticResource BgInsetBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,6,0">
-                                        <StackPanel>
-                                            <TextBlock Text="AVERAGE FPS (DXGI)" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                            <TextBlock Text="{Binding TelemetryAvgFps}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource AccentCyanBrush}" Margin="0,4,0,0" />
-                                        </StackPanel>
+                                <Grid Margin="0,0,0,9">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="1.15*" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Gauge 1: Average FPS (HYDRA Centerpiece Arc Gauge) -->
+                                    <Border Style="{DynamicResource HudInsetBorderStyle}" Margin="0,0,6,0" Padding="8,5">
+                                        <hud:HydraArcGauge Height="118"
+                                                           Value="{Binding TelemetryAvgFpsValue}"
+                                                           Maximum="{Binding TelemetryGaugeMax}"
+                                                           TargetMarker="{Binding TelemetryTargetFps}"
+                                                           DisplayText="{Binding TelemetryAvgFps}"
+                                                           SubLabel="AVG FPS"
+                                                           UnitText="DXGI"
+                                                           PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                                           SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                                           TrackBrush="{DynamicResource HudTrackBrush}"
+                                                           MutedTextBrush="{DynamicResource TextSecondaryBrush}" />
                                     </Border>
 
-                                    <Border Background="{StaticResource BgInsetBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="6,0,6,0">
-                                        <StackPanel>
-                                            <TextBlock Text="1% LOW FPS (STUTTER)" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                            <TextBlock Text="{Binding TelemetryOnePercentLow}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource AccentEmeraldBrush}" Margin="0,4,0,0" />
-                                        </StackPanel>
+                                    <!-- Gauge 2: 1% Low FPS Stutter Meter -->
+                                    <Border Grid.Column="1" Style="{DynamicResource HudInsetBorderStyle}" Margin="6,0,6,0" Padding="8,5">
+                                        <hud:HydraArcGauge Height="118"
+                                                           Value="{Binding TelemetryOnePercentLowValue}"
+                                                           Maximum="{Binding TelemetryGaugeMax}"
+                                                           TargetMarker="{Binding TelemetryTargetFps}"
+                                                           DisplayText="{Binding TelemetryOnePercentLow}"
+                                                           SubLabel="1% LOW"
+                                                           UnitText="STUTTER"
+                                                           PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                                           SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                                           TrackBrush="{DynamicResource HudTrackBrush}"
+                                                           MutedTextBrush="{DynamicResource TextSecondaryBrush}" />
                                     </Border>
 
-                                    <Border Background="{StaticResource BgInsetBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" Padding="14" Margin="6,0,0,0">
-                                        <StackPanel>
-                                            <TextBlock Text="OPTIMIZER FOOTPRINT" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
-                                            <TextBlock Text="{Binding OwnMemoryText}" FontSize="15" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" Margin="0,8,0,0" />
-                                        </StackPanel>
-                                    </Border>
-                                </UniformGrid>
+                                    <!-- Panel 3: Tracking Radar + Footprint Diagnostics -->
+                                    <Border Grid.Column="2" Style="{DynamicResource HudInsetBorderStyle}" Margin="6,0,0,0" Padding="14,12">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
 
-                                <Border Background="{StaticResource BgInsetBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8" Padding="14,10">
-                                    <TextBlock Text="{Binding TelemetryVerdict}" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                            <hud:HydraRadarReticle Width="86"
+                                                                   Height="86"
+                                                                   IsActive="{Binding IsGameRunning}"
+                                                                   PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                                                   SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                                                   GridBrush="{DynamicResource BorderStrongBrush}"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="0,0,14,0" />
+
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="OPTIMIZER FOOTPRINT"
+                                                           FontFamily="{DynamicResource MonoFont}"
+                                                           FontSize="9.5"
+                                                           FontWeight="Bold"
+                                                           Foreground="{DynamicResource AccentCyanBrush}" />
+                                                <TextBlock Text="{Binding OwnMemoryMbBadge}"
+                                                           FontFamily="{DynamicResource DisplayFont}"
+                                                           FontSize="22"
+                                                           FontWeight="Bold"
+                                                           Foreground="{DynamicResource AccentEmeraldBrush}"
+                                                           Margin="0,2,0,4" />
+                                                <hud:HydraSegmentedBar Height="7"
+                                                                       SegmentCount="14"
+                                                                       SegmentGap="2"
+                                                                       ShowFrame="True"
+                                                                       Progress="{Binding OwnMemoryRatio}"
+                                                                       PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                                                       SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                                                       TrackBrush="{DynamicResource HudTrackBrush}"
+                                                                       FrameBrush="{DynamicResource BorderStrongBrush}" />
+                                                <TextBlock Text="ZERO BACKGROUND POLLING"
+                                                           FontFamily="{DynamicResource MonoFont}"
+                                                           FontSize="9"
+                                                           Foreground="{DynamicResource TextMutedBrush}"
+                                                           Margin="0,6,0,0" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </Grid>
+
+                                <Border Style="{DynamicResource HudInsetBorderStyle}" Padding="12,8">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Left"
+                                                   Text="VERDICT //"
+                                                   FontFamily="{DynamicResource MonoFont}"
+                                                   FontSize="10.5"
+                                                   FontWeight="Bold"
+                                                   Foreground="{DynamicResource AccentCyanBrush}"
+                                                   Margin="0,0,10,0"
+                                                   VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding TelemetryVerdict}"
+                                                   FontFamily="{DynamicResource MonoFont}"
+                                                   FontSize="11.5"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   TextWrapping="Wrap"
+                                                   VerticalAlignment="Center" />
+                                    </DockPanel>
                                 </Border>
                             </StackPanel>
-                        </Border>
+                        </ContentControl>
                     </StackPanel>
                 </ScrollViewer>
 
                 <!-- ════════════════════ VIEW 2: MY GAMES ════════════════════ -->
                 <Grid Grid.Row="3"
-                      Margin="28,0,22,16"
+                      Margin="24,0,18,16"
                       Visibility="{Binding IsMyGamesSelected, Converter={StaticResource BoolToVis}}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
-                        <Button Style="{StaticResource PrimaryButtonStyle}"
-                                Content="+ Add Game (.exe)"
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                        <Button Style="{DynamicResource PrimaryButtonStyle}"
+                                Content="+ ADD GAME (.EXE)"
                                 Command="{Binding AddGameExecutableCommand}"
                                 Margin="0,0,10,0" />
-                        <Button Style="{StaticResource SecondaryButtonStyle}"
-                                Content="Auto-Scan Steam / Epic / Xbox"
+                        <Button Style="{DynamicResource SecondaryButtonStyle}"
+                                Content="AUTO-SCAN STEAM / EPIC / XBOX"
                                 Command="{Binding AutoScanGamesCommand}"
                                 IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
                     </StackPanel>
@@ -430,13 +833,10 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Width="345"
-                                            Margin="0,0,14,14"
-                                            Padding="18"
-                                            CornerRadius="12"
-                                            Background="{StaticResource BgCardBrush}"
-                                            BorderBrush="{StaticResource BorderSubtleBrush}"
-                                            BorderThickness="1">
+                                    <ContentControl Style="{DynamicResource HudCardStyle}"
+                                                    Width="352"
+                                                    Margin="0,0,14,14"
+                                                    Padding="16">
                                         <StackPanel>
                                             <Grid Margin="0,0,0,10">
                                                 <Grid.ColumnDefinitions>
@@ -445,47 +845,61 @@
                                                     <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
 
-                                                <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource AccentCyanSoftBrush}" Margin="0,0,12,0">
-                                                    <TextBlock Text="{Binding Monogram}" FontSize="17" FontWeight="Bold" Foreground="{StaticResource AccentCyanBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
+                                                <hud:HydraHexBadge Width="46" Height="46"
+                                                                   ValueText="{Binding Monogram}"
+                                                                   Caption="{Binding TierShortCode}"
+                                                                   PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                                                   SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                                                   FillBrush="{DynamicResource BgInsetBrush}"
+                                                                   MutedTextBrush="{DynamicResource TextMutedBrush}"
+                                                                   Margin="0,0,11,0" />
 
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Name}" FontSize="14.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                    <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
-                                                        <Border Background="#20283D" CornerRadius="4" Padding="6,1" Margin="0,0,6,0">
-                                                            <TextBlock Text="{Binding EngineBadge}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource AccentCyanBrush}" />
+                                                    <TextBlock Text="{Binding Name}" FontSize="14.5" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                        <Border Background="{DynamicResource AccentCyanSoftBrush}" BorderBrush="{DynamicResource AccentCyanBrush}" BorderThickness="1" Padding="6,1" Margin="0,0,6,0">
+                                                            <TextBlock Text="{Binding EngineBadge}" FontFamily="{DynamicResource MonoFont}" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" />
                                                         </Border>
-                                                        <TextBlock Text="{Binding LauncherSource}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding LauncherSource}" FontFamily="{DynamicResource MonoFont}" FontSize="10" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
                                                     </StackPanel>
                                                 </StackPanel>
 
                                                 <Button Grid.Column="2"
-                                                        Style="{StaticResource DangerGhostButtonStyle}"
+                                                        Style="{DynamicResource DangerGhostButtonStyle}"
                                                         Command="{Binding DataContext.RemoveGameCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}"
                                                         ToolTip="Remove game">
-                                                    <TextBlock Text="✕" FontSize="12" FontWeight="Bold" />
+                                                    <TextBlock Text="✕" FontSize="11" FontWeight="Bold" />
                                                 </Button>
                                             </Grid>
 
-                                            <TextBlock Text="{Binding ConfigStatusText}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" ToolTip="{Binding ConfigDirectoryTooltip}" Margin="0,0,0,4" />
-                                            <TextBlock Text="{Binding LastTelemetryBadge}" FontSize="11" Foreground="{StaticResource AccentEmeraldBrush}" Margin="0,0,0,12" />
+                                            <TextBlock Text="{Binding ConfigStatusText}" FontFamily="{DynamicResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" ToolTip="{Binding ConfigDirectoryTooltip}" Margin="0,0,0,3" />
+                                            <TextBlock Text="{Binding LastTelemetryBadge}" FontFamily="{DynamicResource MonoFont}" FontSize="10" Foreground="{DynamicResource AccentEmeraldBrush}" Margin="0,0,0,8" />
 
-                                            <!-- Tier + Target FPS + Magpie Toggle -->
+                                            <hud:HydraSegmentedBar Height="6"
+                                                                   SegmentCount="16"
+                                                                   SegmentGap="2"
+                                                                   Progress="{Binding ResolutionScaleProgress}"
+                                                                   Margin="0,0,0,12"
+                                                                   PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                                                   SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                                                   TrackBrush="{DynamicResource HudTrackBrush}" />
+
+                                            <!-- Tier + Target FPS -->
                                             <Grid Margin="0,0,0,12">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Margin="0,0,6,0">
-                                                    <TextBlock Text="Tier" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,3" />
-                                                    <ComboBox Style="{StaticResource DarkComboBoxStyle}"
+                                                    <TextBlock Text="TIER" FontFamily="{DynamicResource MonoFont}" FontSize="9.5" Foreground="{DynamicResource AccentCyanBrush}" Margin="0,0,0,3" />
+                                                    <ComboBox Style="{DynamicResource DarkComboBoxStyle}"
                                                               ItemsSource="{Binding DataContext.AvailableTiers, RelativeSource={RelativeSource AncestorType=Window}}"
                                                               SelectedItem="{Binding CurrentTier, Mode=TwoWay}" />
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1" Margin="6,0,0,0">
-                                                    <TextBlock Text="Target FPS" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,3" />
-                                                    <ComboBox Style="{StaticResource DarkComboBoxStyle}"
+                                                    <TextBlock Text="TARGET FPS" FontFamily="{DynamicResource MonoFont}" FontSize="9.5" Foreground="{DynamicResource AccentCyanBrush}" Margin="0,0,0,3" />
+                                                    <ComboBox Style="{DynamicResource DarkComboBoxStyle}"
                                                               ItemsSource="{Binding DataContext.AvailableTargetFps, RelativeSource={RelativeSource AncestorType=Window}}"
                                                               SelectedItem="{Binding TargetFps, Mode=TwoWay}" />
                                                 </StackPanel>
@@ -496,35 +910,35 @@
                                                     <ColumnDefinition Width="*" />
                                                     <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Text="Magpie FSR Upscaler Sidecar" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                                                <CheckBox Grid.Column="1" Style="{StaticResource ModernToggleSwitchStyle}" IsChecked="{Binding EnableMagpieUpscaling, Mode=TwoWay}" />
+                                                <TextBlock Text="MAGPIE FSR UPSCALER" FontFamily="{DynamicResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                                <CheckBox Grid.Column="1" Style="{DynamicResource ModernToggleSwitchStyle}" IsChecked="{Binding EnableMagpieUpscaling, Mode=TwoWay}" />
                                             </Grid>
 
                                             <UniformGrid Columns="3">
-                                                <Button Style="{StaticResource PrimaryButtonStyle}"
-                                                        Content="Launch"
+                                                <Button Style="{DynamicResource PrimaryButtonStyle}"
+                                                        Content="LAUNCH"
                                                         Padding="6,7"
-                                                        FontSize="12"
+                                                        FontSize="11.5"
                                                         Margin="0,0,4,0"
                                                         Command="{Binding DataContext.OptimizeAndLaunchCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}" />
-                                                <Button Style="{StaticResource AmberButtonStyle}"
-                                                        Content="Deeper"
+                                                <Button Style="{DynamicResource AmberButtonStyle}"
+                                                        Content="DEEPER"
                                                         Padding="6,7"
-                                                        FontSize="12"
+                                                        FontSize="11.5"
                                                         Margin="4,0,4,0"
                                                         Command="{Binding DataContext.OptimizeDeeperCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}" />
-                                                <Button Style="{StaticResource SecondaryButtonStyle}"
-                                                        Content="Restore"
+                                                <Button Style="{DynamicResource SecondaryButtonStyle}"
+                                                        Content="RESTORE"
                                                         Padding="6,7"
-                                                        FontSize="12"
+                                                        FontSize="11.5"
                                                         Margin="4,0,0,0"
                                                         Command="{Binding DataContext.RestoreDefaultsCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}" />
                                             </UniformGrid>
                                         </StackPanel>
-                                    </Border>
+                                    </ContentControl>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -533,7 +947,7 @@
 
                 <!-- ════════════════════ VIEW 3: CHANGES LOG ════════════════════ -->
                 <Grid Grid.Row="3"
-                      Margin="28,0,28,18"
+                      Margin="24,0,24,18"
                       Visibility="{Binding IsChangesLogSelected, Converter={StaticResource BoolToVis}}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -541,106 +955,154 @@
                     </Grid.RowDefinitions>
 
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <Button Style="{StaticResource SecondaryButtonStyle}" Content="Refresh Log" Command="{Binding RefreshChangesLogCommand}" Margin="0,0,10,0" />
-                        <Button Style="{StaticResource SecondaryButtonStyle}" Content="Open changes.log" Command="{Binding OpenChangesLogFileCommand}" Margin="0,0,10,0" />
-                        <Button Style="{StaticResource SecondaryButtonStyle}" Content="Open Backups Folder" Command="{Binding OpenBackupsFolderCommand}" />
+                        <Button Style="{DynamicResource SecondaryButtonStyle}" Content="REFRESH LOG" Command="{Binding RefreshChangesLogCommand}" Margin="0,0,10,0" />
+                        <Button Style="{DynamicResource SecondaryButtonStyle}" Content="OPEN CHANGES.LOG" Command="{Binding OpenChangesLogFileCommand}" Margin="0,0,10,0" />
+                        <Button Style="{DynamicResource SecondaryButtonStyle}" Content="OPEN BACKUPS FOLDER" Command="{Binding OpenBackupsFolderCommand}" />
                     </StackPanel>
 
-                    <Border Grid.Row="1"
-                            Background="{StaticResource BgInsetBrush}"
-                            BorderBrush="{StaticResource BorderSubtleBrush}"
-                            BorderThickness="1"
-                            CornerRadius="12"
-                            Padding="16">
+                    <ContentControl Grid.Row="1"
+                                    Style="{DynamicResource HudCardStyle}"
+                                    Background="{DynamicResource BgInsetBrush}"
+                                    Padding="16">
                         <TextBox Text="{Binding ChangesLogContent, Mode=OneWay}"
                                  IsReadOnly="True"
                                  Background="Transparent"
-                                 Foreground="{StaticResource TextPrimaryBrush}"
+                                 Foreground="{DynamicResource AccentEmeraldBrush}"
                                  BorderThickness="0"
-                                 FontFamily="Consolas"
-                                 FontSize="12"
+                                 FontFamily="{DynamicResource MonoFont}"
+                                 FontSize="11.5"
                                  TextWrapping="NoWrap"
                                  VerticalScrollBarVisibility="Auto"
                                  HorizontalScrollBarVisibility="Auto" />
-                    </Border>
+                    </ContentControl>
                 </Grid>
 
                 <!-- ════════════════════ VIEW 4: SETTINGS & ABOUT ════════════════════ -->
                 <ScrollViewer Grid.Row="3"
-                              Margin="28,0,22,18"
+                              Margin="24,0,18,18"
                               VerticalScrollBarVisibility="Auto"
                               Visibility="{Binding IsSettingsSelected, Converter={StaticResource BoolToVis}}">
                     <StackPanel Margin="0,0,6,12">
-                        <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
-                            <StackPanel>
-                                <TextBlock Text="Automatic System Optimization" FontFamily="{StaticResource DisplayFont}" FontSize="16" FontWeight="Bold" Margin="0,0,0,14" />
 
-                                <Border Background="{StaticResource BgInsetBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" Padding="15,12" Margin="0,0,0,8">
+                        <!-- Interface Theme Selector Card -->
+                        <ContentControl Style="{DynamicResource HudCardStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                    <TextBlock Text="01 //" FontFamily="{DynamicResource MonoFont}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" VerticalAlignment="Center" Margin="0,0,7,0" />
+                                    <TextBlock Text="INTERFACE THEME" FontFamily="{DynamicResource DisplayFont}" FontSize="15.5" FontWeight="Bold" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <Border Style="{DynamicResource HudInsetBorderStyle}" Padding="15,12">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="260" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,14,0" VerticalAlignment="Center">
+                                            <TextBlock Text="Visual HUD Design Profile" FontSize="13.5" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding SelectedTheme.Description}" FontFamily="{DynamicResource MonoFont}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1"
+                                                  Style="{DynamicResource DarkComboBoxStyle}"
+                                                  ItemsSource="{Binding AvailableThemes}"
+                                                  SelectedItem="{Binding SelectedTheme, Mode=TwoWay}"
+                                                  DisplayMemberPath="DisplayName"
+                                                  VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </ContentControl>
+
+                        <!-- System Optimization Controls -->
+                        <ContentControl Style="{DynamicResource HudCardStyle}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                    <TextBlock Text="02 //" FontFamily="{DynamicResource MonoFont}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" VerticalAlignment="Center" Margin="0,0,7,0" />
+                                    <TextBlock Text="AUTOMATIC SYSTEM OPTIMIZATION" FontFamily="{DynamicResource DisplayFont}" FontSize="15.5" FontWeight="Bold" VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <Border Style="{DynamicResource HudInsetBorderStyle}" Padding="15,12" Margin="0,0,0,8">
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
                                             <TextBlock Text="Switch Windows Power Plan on Launch" FontSize="13.5" FontWeight="SemiBold" />
-                                            <TextBlock Text="Activates Ultimate Performance / High Performance / Modern Standby Best Performance and reverts cleanly on exit." FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBlock Text="Activates Ultimate Performance / High Performance / Modern Standby Best Performance and reverts cleanly on exit." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
                                         </StackPanel>
-                                        <CheckBox Grid.Column="1" Style="{StaticResource EmeraldToggleSwitchStyle}" IsChecked="{Binding PrefSwitchPowerPlan, Mode=TwoWay}" />
+                                        <CheckBox Grid.Column="1" Style="{DynamicResource EmeraldToggleSwitchStyle}" IsChecked="{Binding PrefSwitchPowerPlan, Mode=TwoWay}" />
                                     </Grid>
                                 </Border>
 
-                                <Border Background="{StaticResource BgInsetBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" Padding="15,12" Margin="0,0,0,8">
+                                <Border Style="{DynamicResource HudInsetBorderStyle}" Padding="15,12" Margin="0,0,0,8">
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
                                             <TextBlock Text="Raise Game Process Priority to High" FontSize="13.5" FontWeight="SemiBold" />
-                                            <TextBlock Text="Sets launched game process to High priority (never Realtime) and disables Windows power throttling." FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBlock Text="Sets launched game process to High priority (never Realtime) and disables Windows power throttling." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
                                         </StackPanel>
-                                        <CheckBox Grid.Column="1" Style="{StaticResource EmeraldToggleSwitchStyle}" IsChecked="{Binding PrefBoostPriority, Mode=TwoWay}" />
+                                        <CheckBox Grid.Column="1" Style="{DynamicResource EmeraldToggleSwitchStyle}" IsChecked="{Binding PrefBoostPriority, Mode=TwoWay}" />
                                     </Grid>
                                 </Border>
 
-                                <Border Background="{StaticResource BgInsetBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" Padding="15,12" Margin="0,0,0,8">
+                                <Border Style="{DynamicResource HudInsetBorderStyle}" Padding="15,12" Margin="0,0,0,8">
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
                                             <TextBlock Text="Enable Windows Game Mode" FontSize="13.5" FontWeight="SemiBold" />
-                                            <TextBlock Text="Ensures Windows Game Mode is enabled for cleaner frame scheduling." FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBlock Text="Ensures Windows Game Mode is enabled for cleaner frame scheduling." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
                                         </StackPanel>
-                                        <CheckBox Grid.Column="1" Style="{StaticResource EmeraldToggleSwitchStyle}" IsChecked="{Binding PrefEnableGameMode, Mode=TwoWay}" />
+                                        <CheckBox Grid.Column="1" Style="{DynamicResource EmeraldToggleSwitchStyle}" IsChecked="{Binding PrefEnableGameMode, Mode=TwoWay}" />
                                     </Grid>
                                 </Border>
 
-                                <Border Background="{StaticResource BgInsetBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" Padding="15,12" Margin="0,0,0,8">
+                                <Border Style="{DynamicResource HudInsetBorderStyle}" Padding="15,12" Margin="0,0,0,8">
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,12,0">
                                             <TextBlock Text="Auto-Adjust Tier When Below Target FPS" FontSize="13.5" FontWeight="SemiBold" />
-                                            <TextBlock Text="If real DXGI telemetry measures FPS below target or heavy 1% Low stuttering, automatically steps down to a deeper tier for next launch." FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                            <TextBlock Text="If real DXGI telemetry measures FPS below target or heavy 1% Low stuttering, automatically steps down to a deeper tier for next launch." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
                                         </StackPanel>
-                                        <CheckBox Grid.Column="1" Style="{StaticResource ModernToggleSwitchStyle}" IsChecked="{Binding PrefAutoStepDown, Mode=TwoWay}" />
+                                        <CheckBox Grid.Column="1" Style="{DynamicResource ModernToggleSwitchStyle}" IsChecked="{Binding PrefAutoStepDown, Mode=TwoWay}" />
                                     </Grid>
                                 </Border>
 
-                                <Border Background="{StaticResource BgInsetBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="10" Padding="15,12">
+                                <Border Style="{DynamicResource HudInsetBorderStyle}" Padding="15,12" Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,12,0">
+                                            <TextBlock Text="Launch Steam &amp; Epic Games via Store Client" FontSize="13.5" FontWeight="SemiBold" />
+                                            <TextBlock Text="Uses store URIs and automatic child-process tracking so DRM, bootstrapper, and anti-cheat games retain power boost and FPS telemetry." FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <CheckBox Grid.Column="1" Style="{DynamicResource EmeraldToggleSwitchStyle}" IsChecked="{Binding PrefLaunchViaStoreClient, Mode=TwoWay}" />
+                                    </Grid>
+                                </Border>
+
+                                <Border Style="{DynamicResource HudInsetBorderStyle}" Padding="15,12">
                                     <DockPanel>
                                         <StackPanel VerticalAlignment="Center">
                                             <TextBlock Text="{Binding MagpieStatusBadge}" FontSize="13.5" FontWeight="SemiBold" />
-                                            <TextBlock Text="Bundled DirectX FSR sidecar (auto-configured to AMD FSR + 3D Game Mode)" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            <TextBlock Text="Bundled DirectX FSR sidecar (auto-configured to AMD FSR + 3D Game Mode)" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
                                         </StackPanel>
-                                        <Button Style="{StaticResource SecondaryButtonStyle}" Content="Open Magpie UI" Command="{Binding OpenMagpieUiCommand}" HorizontalAlignment="Right" />
+                                        <Button Style="{DynamicResource SecondaryButtonStyle}" Content="OPEN MAGPIE UI" Command="{Binding OpenMagpieUiCommand}" HorizontalAlignment="Right" />
                                     </DockPanel>
                                 </Border>
                             </StackPanel>
-                        </Border>
+                        </ContentControl>
 
                         <!-- About Card -->
-                        <Border CornerRadius="14" Padding="22" Background="{StaticResource HeroCardGradient}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1">
+                        <ContentControl Style="{DynamicResource HudHeroCardStyle}">
                             <StackPanel>
-                                <TextBlock Text="OPTIMIZER v2.0" FontFamily="{StaticResource DisplayFont}" FontSize="20" FontWeight="ExtraBold" />
-                                <TextBlock Text="Created by HMR Priyanath" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AccentEmeraldBrush}" Margin="0,3,0,8" />
+                                <TextBlock Text="OPTIMIZER V2.0" FontFamily="{DynamicResource DisplayFont}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource AccentEmeraldBrush}" />
+                                <TextBlock Text="CREATED BY HMR PRIYANATH // HYDRA HUD EDITION" FontFamily="{DynamicResource MonoFont}" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource AccentCyanBrush}" Margin="0,2,0,10" />
+                                <hud:HydraChevronStrip Height="10"
+                                                       Margin="0,0,0,12"
+                                                       PrimaryBrush="{DynamicResource AccentCyanBrush}"
+                                                       SecondaryBrush="{DynamicResource AccentEmeraldBrush}"
+                                                       TrackBrush="{DynamicResource HudTrackBrush}" />
                                 <TextBlock Text="Automated, hardware-aware .NET 8 Windows Game Optimizer featuring DXGI hardware profiling, lossless Unreal Engine 4/5 INI tuning (Balanced / Low / Ultra-Low / Potato), real ETW DXGI FPS &amp; 1% Low telemetry, timestamped backups, changes.log verification, and one-click restore."
-                                           FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
-                                <TextBlock Text="Copyright © 2026 HMR Priyanath. All rights reserved." FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
+                                           FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                <TextBlock Text="Copyright © 2026 HMR Priyanath. All rights reserved." FontFamily="{DynamicResource MonoFont}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}" />
                             </StackPanel>
-                        </Border>
+                        </ContentControl>
                     </StackPanel>
                 </ScrollViewer>
             </Grid>

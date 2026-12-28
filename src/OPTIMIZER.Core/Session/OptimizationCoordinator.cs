@@ -13,7 +13,9 @@ public sealed record LaunchSessionResult(
     string StatusMessage,
     IReadOnlyList<ConfigChangeRecord> AppliedConfigChanges,
     TelemetrySummary? Telemetry,
-    AutoAdjustRecommendation? Recommendation);
+    AutoAdjustRecommendation? Recommendation,
+    int? TrackedProcessId = null,
+    string? LaunchMode = null);
 
 /// <summary>
 /// Orchestrates the complete One-Click Automatic Optimization workflow:
@@ -87,6 +89,11 @@ public sealed class OptimizationCoordinator : IDisposable
         return restored;
     }
 
+    public static bool ShouldLaunchViaUri(GameEntry game, AppPreferences prefs) =>
+        prefs.LaunchViaStoreClientWhenAvailable &&
+        game.PreferLauncherUri &&
+        !string.IsNullOrWhiteSpace(game.LaunchUri);
+
     public async Task<LaunchSessionResult> OptimizeAndLaunchAsync(
         GameEntry game,
         AppPreferences prefs,
@@ -103,7 +110,8 @@ public sealed class OptimizationCoordinator : IDisposable
                 null);
         }
 
-        if (string.IsNullOrWhiteSpace(game.ExecutablePath) || !File.Exists(game.ExecutablePath))
+        bool useUri = ShouldLaunchViaUri(game, prefs);
+        if (!useUri && (string.IsNullOrWhiteSpace(game.ExecutablePath) || !File.Exists(game.ExecutablePath)))
         {
             return new LaunchSessionResult(
                 false,
@@ -113,7 +121,8 @@ public sealed class OptimizationCoordinator : IDisposable
                 null);
         }
 
-        Logger.LogHeader($"Optimize & Launch: {game.Name} ({game.CurrentTier}, Target {game.TargetFps} FPS)");
+        var launchMode = useUri ? $"{game.LauncherSource} URI" : "Direct Executable";
+        Logger.LogHeader($"Optimize & Launch: {game.Name} ({game.CurrentTier}, Target {game.TargetFps} FPS, Mode: {launchMode})");
 
         // 1. Backup & apply game config tuning
         var plan = HardwareProfiler.BuildTuningPlan(
@@ -123,55 +132,198 @@ public sealed class OptimizationCoordinator : IDisposable
         // 2. Apply lightweight pre-launch system boost (Power Plan + Game Mode + optional Magpie)
         SystemOptimizer.ApplyPreLaunchSystemBoost(prefs, game.EnableMagpieUpscaling);
 
-        // 3. Launch game process
-        Process? gameProc = null;
+        // 3. Snapshot pre-existing PIDs so child/store-launched process discovery ignores unrelated apps
+        var baselinePids = GameProcessTracker.CaptureProcessIdSnapshot();
+
+        // 4. Launch game via Store URI (Steam/Epic) or direct executable
+        Process? trackedProc = null;
+        int? launchedRootPid = null;
         try
         {
-            var psi = new ProcessStartInfo
+            if (useUri)
             {
-                FileName = game.ExecutablePath,
-                WorkingDirectory = Path.GetDirectoryName(game.ExecutablePath) ?? game.InstallDirectory,
-                UseShellExecute = true
-            };
-            gameProc = Process.Start(psi);
+                Logger.LogAction("LAUNCH", $"Starting '{game.Name}' via {game.LauncherSource} URI: {game.LaunchUri}");
+                using var uriStub = Process.Start(new ProcessStartInfo
+                {
+                    FileName = game.LaunchUri!,
+                    UseShellExecute = true
+                });
+            }
+            else
+            {
+                Logger.LogAction("LAUNCH", $"Starting '{game.Name}' directly: {game.ExecutablePath}");
+                var psi = new ProcessStartInfo
+                {
+                    FileName = game.ExecutablePath,
+                    WorkingDirectory = Path.GetDirectoryName(game.ExecutablePath) ?? game.InstallDirectory,
+                    UseShellExecute = true
+                };
+                trackedProc = Process.Start(psi);
+                if (trackedProc != null)
+                    launchedRootPid = trackedProc.Id;
+            }
         }
         catch (Exception ex)
         {
             SystemOptimizer.RevertSystemBoost(prefs.MagpieAutoCloseOnExit);
-            Logger.LogAction("LAUNCH", $"Failed to launch '{game.ExecutablePath}': {ex.Message}");
-            return new LaunchSessionResult(false, $"Failed to launch game: {ex.Message}", configChanges, null, null);
-        }
-
-        if (gameProc == null)
-        {
-            SystemOptimizer.RevertSystemBoost(prefs.MagpieAutoCloseOnExit);
-            return new LaunchSessionResult(false, "Windows did not return a process handle for the launched game.", configChanges, null, null);
+            var target = useUri ? game.LaunchUri : game.ExecutablePath;
+            Logger.LogAction("LAUNCH", $"Failed to launch '{target}': {ex.Message}");
+            return new LaunchSessionResult(false, $"Failed to launch game: {ex.Message}", configChanges, null, null, null, launchMode);
         }
 
         IsGameRunning = true;
         ActiveGameName = game.Name;
-        SessionStateChanged?.Invoke($"Running {game.Name} — UI polling paused, telemetry active");
 
         TelemetrySummary? summary = null;
         AutoAdjustRecommendation? recommendation = null;
+        int? lastTrackedPid = launchedRootPid;
 
         try
         {
-            // Give the game a moment to initialize before boosting priority & attaching ETW DXGI
-            await Task.Delay(1500, cancellationToken).ConfigureAwait(false);
+            // For URI launches (or shell launches returning null), wait for the real game process to spawn
+            if (trackedProc == null)
+            {
+                int timeoutSeconds = Math.Clamp(prefs.ProcessDiscoveryTimeoutSeconds, 5, 120);
+                SessionStateChanged?.Invoke($"Launching {game.Name} via {game.LauncherSource} — waiting for game process (up to {timeoutSeconds}s)...");
 
-            if (prefs.BoostGamePriority && !gameProc.HasExited)
-                SystemOptimizer.BoostGameProcess(gameProc);
+                trackedProc = await GameProcessTracker.WaitForGameProcessAsync(
+                    game,
+                    baselinePids,
+                    TimeSpan.FromSeconds(timeoutSeconds),
+                    launchedRootPid: null,
+                    excludedPids: null,
+                    cancellationToken).ConfigureAwait(false);
 
-            // Attach ETW DXGI frame-time telemetry (PresentMon kernel provider)
-            if (!gameProc.HasExited)
-                TelemetryMonitor.StartForProcess(gameProc.Id, game.Name);
+                if (trackedProc == null)
+                {
+                    Logger.LogAction("PROCESS", $"Timed out after {timeoutSeconds}s waiting for '{game.Name}' process after {launchMode} launch.");
+                    return new LaunchSessionResult(
+                        false,
+                        $"Launched {game.Name} via {game.LauncherSource}, but no game process was detected within {timeoutSeconds}s. Power Plan restored.",
+                        configChanges,
+                        null,
+                        null,
+                        null,
+                        launchMode);
+                }
 
-            // Trim OPTIMIZER's own RAM footprint (< 50 MB) while the game runs
-            SystemOptimizer.TrimOwnMemoryFootprint();
+                launchedRootPid = trackedProc.Id;
+                Logger.LogAction("PROCESS", $"Detected game process for '{game.Name}': {SafeGetProcessName(trackedProc, game.Name)} (PID {trackedProc.Id})");
+            }
 
-            // Wait cleanly for game exit with zero busy polling
-            await gameProc.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+            var exitedPids = new HashSet<int>();
+            bool telemetryStarted = false;
+
+            while (trackedProc != null && !cancellationToken.IsCancellationRequested)
+            {
+                int currentPid = trackedProc.Id;
+                lastTrackedPid = currentPid;
+                string currentProcName = SafeGetProcessName(trackedProc, game.Name);
+                var trackedSinceUtc = DateTime.UtcNow;
+
+                // Brief settle window before priority boost & checking for immediate child spawns
+                if (!trackedProc.HasExited)
+                    await Task.Delay(1200, cancellationToken).ConfigureAwait(false);
+
+                // If a bootstrapper already spawned the real binary (e.g. *-Win64-Shipping.exe), promote immediately
+                if (!trackedProc.HasExited)
+                {
+                    var immediateChild = GameProcessTracker.TryFindBetterActiveProcess(
+                        game, currentPid, baselinePids, launchedRootPid, exitedPids);
+                    if (immediateChild != null)
+                    {
+                        var childName = SafeGetProcessName(immediateChild, game.Name);
+                        Logger.LogAction("PROCESS", $"Promoted tracking: {currentProcName} (PID {currentPid}) -> {childName} (PID {immediateChild.Id})");
+                        SafeDispose(trackedProc);
+                        trackedProc = immediateChild;
+                        currentPid = trackedProc.Id;
+                        lastTrackedPid = currentPid;
+                        currentProcName = childName;
+                    }
+                }
+
+                if (prefs.BoostGamePriority && !trackedProc.HasExited)
+                    SystemOptimizer.BoostGameProcess(trackedProc);
+
+                // Attach or seamlessly retarget ETW DXGI frame-time telemetry (PresentMon kernel provider)
+                if (!trackedProc.HasExited)
+                {
+                    if (!telemetryStarted)
+                    {
+                        TelemetryMonitor.StartForProcess(currentPid, game.Name);
+                        telemetryStarted = true;
+                    }
+                    else if (TelemetryMonitor.TargetProcessId != currentPid)
+                    {
+                        TelemetryMonitor.SwitchTargetProcess(currentPid, game.Name);
+                    }
+                }
+
+                SessionStateChanged?.Invoke($"Running {game.Name} ({currentProcName}, PID {currentPid}) — UI polling paused, telemetry active");
+
+                // Trim OPTIMIZER's own RAM footprint (< 50 MB) while the game runs
+                SystemOptimizer.TrimOwnMemoryFootprint();
+
+                // Wait cleanly for exit with zero busy polling, plus a single one-shot 5s check for
+                // launchers that stay open in the background while spawning the rendering child process.
+                var exitTask = trackedProc.WaitForExitAsync(cancellationToken);
+                using var checkCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                var checkDelayTask = Task.Delay(TimeSpan.FromSeconds(5), checkCts.Token);
+                var firstCompleted = await Task.WhenAny(exitTask, checkDelayTask).ConfigureAwait(false);
+
+                if (firstCompleted == checkDelayTask && !exitTask.IsCompleted)
+                {
+                    var promoted = GameProcessTracker.TryFindBetterActiveProcess(
+                        game, currentPid, baselinePids, launchedRootPid, exitedPids);
+                    if (promoted != null && TelemetryMonitor.CapturedFramesCount == 0)
+                    {
+                        var promotedName = SafeGetProcessName(promoted, game.Name);
+                        Logger.LogAction("PROCESS", $"Child game process spawned while {currentProcName} (PID {currentPid}) remained open -> tracking {promotedName} (PID {promoted.Id})");
+                        SafeDispose(trackedProc);
+                        trackedProc = promoted;
+                        continue;
+                    }
+
+                    // No promotion needed — block cleanly with zero polling until game exits
+                    await exitTask.ConfigureAwait(false);
+                }
+                else
+                {
+                    checkCts.Cancel();
+                    await exitTask.ConfigureAwait(false);
+                }
+
+                exitedPids.Add(currentPid);
+                var elapsed = DateTime.UtcNow - trackedSinceUtc;
+                SafeDispose(trackedProc);
+                trackedProc = null;
+
+                // If the process ran briefly (< 20s) OR rendered 0 DXGI frames (e.g. bootstrapper,
+                // anti-cheat stub, store DRM relaunch, or pre-game launcher window), check for handoff.
+                bool likelyBootstrapper = elapsed < TimeSpan.FromSeconds(20) || TelemetryMonitor.CapturedFramesCount == 0;
+                if (!likelyBootstrapper)
+                    break;
+
+                var handoffTimeout = elapsed < TimeSpan.FromSeconds(20)
+                    ? TimeSpan.FromSeconds(8)
+                    : TimeSpan.FromSeconds(4);
+
+                SessionStateChanged?.Invoke($"Checking for child or relaunched process for {game.Name}...");
+                var replacement = await GameProcessTracker.WaitForGameProcessAsync(
+                    game,
+                    baselinePids,
+                    handoffTimeout,
+                    launchedRootPid,
+                    exitedPids,
+                    cancellationToken).ConfigureAwait(false);
+
+                if (replacement != null)
+                {
+                    var replacementName = SafeGetProcessName(replacement, game.Name);
+                    Logger.LogAction("PROCESS", $"Handoff detected: {currentProcName} (PID {currentPid}) exited after {elapsed.TotalSeconds:F1}s -> now tracking {replacementName} (PID {replacement.Id})");
+                    trackedProc = replacement;
+                }
+            }
         }
         catch (OperationCanceledException)
         {
@@ -181,13 +333,13 @@ public sealed class OptimizationCoordinator : IDisposable
         {
             summary = TelemetryMonitor.StopAndSummarize();
             SystemOptimizer.RevertSystemBoost(prefs.MagpieAutoCloseOnExit);
-            try { gameProc.Dispose(); } catch { }
+            SafeDispose(trackedProc);
 
             IsGameRunning = false;
             ActiveGameName = null;
         }
 
-        // 4. Evaluate real FPS / 1% Low telemetry feedback loop
+        // 5. Evaluate real FPS / 1% Low telemetry feedback loop
         recommendation = TelemetryMonitor.EvaluateFeedback(
             summary,
             game.TargetFps,
@@ -215,7 +367,19 @@ public sealed class OptimizationCoordinator : IDisposable
             : "Session ended and Windows Power Plan restored cleanly.";
         SessionStateChanged?.Invoke(doneMsg);
 
-        return new LaunchSessionResult(true, doneMsg, configChanges, summary, recommendation);
+        return new LaunchSessionResult(true, doneMsg, configChanges, summary, recommendation, lastTrackedPid, launchMode);
+    }
+
+    private static string SafeGetProcessName(Process proc, string fallback)
+    {
+        try { return proc.ProcessName; }
+        catch { return fallback; }
+    }
+
+    private static void SafeDispose(Process? proc)
+    {
+        if (proc == null) return;
+        try { proc.Dispose(); } catch { }
     }
 
     public void Dispose()

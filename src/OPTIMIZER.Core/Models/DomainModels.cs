@@ -69,6 +69,9 @@ public sealed class GameEntry
     public string ExecutablePath { get; set; } = string.Empty;
     public string InstallDirectory { get; set; } = string.Empty;
     public string LauncherSource { get; set; } = "Manual";
+    public string? LauncherAppId { get; set; }
+    public string? LaunchUri { get; set; }
+    public bool PreferLauncherUri { get; set; } = true;
     public GameEngine Engine { get; set; } = GameEngine.Unknown;
 
     public string? ConfigDirectory { get; set; }
@@ -138,7 +141,10 @@ public sealed class AppPreferences
     public bool SwitchPowerPlan { get; set; } = true;
     public bool BoostGamePriority { get; set; } = true;
     public bool AutoStepDownOnLowFps { get; set; } = true;
+    public bool LaunchViaStoreClientWhenAvailable { get; set; } = true;
+    public int ProcessDiscoveryTimeoutSeconds { get; set; } = 30;
     public int DefaultTargetFps { get; set; } = 30;
     public bool MagpieLaunchMinimized { get; set; } = true;
     public bool MagpieAutoCloseOnExit { get; set; } = true;
+    public string ThemeName { get; set; } = "HydraHud";
 }

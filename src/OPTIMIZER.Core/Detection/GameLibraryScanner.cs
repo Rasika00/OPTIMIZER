@@ -32,6 +32,25 @@ public sealed class GameLibraryScanner
         return $"{source.ToLowerInvariant()}_{hex}";
     }
 
+    public static string? BuildSteamLaunchUri(string? appId) =>
+        string.IsNullOrWhiteSpace(appId) ? null : $"steam://rungameid/{appId.Trim()}";
+
+    public static string? BuildEpicLaunchUri(string? catalogNamespace, string? catalogItemId, string? appName)
+    {
+        if (!string.IsNullOrWhiteSpace(catalogNamespace) &&
+            !string.IsNullOrWhiteSpace(catalogItemId) &&
+            !string.IsNullOrWhiteSpace(appName))
+        {
+            var composite = $"{catalogNamespace.Trim()}:{catalogItemId.Trim()}:{appName.Trim()}";
+            return $"com.epicgames.launcher://apps/{Uri.EscapeDataString(composite)}?action=launch&silent=true";
+        }
+
+        if (!string.IsNullOrWhiteSpace(appName))
+            return $"com.epicgames.launcher://apps/{Uri.EscapeDataString(appName.Trim())}?action=launch&silent=true";
+
+        return null;
+    }
+
     public IReadOnlyList<GameEntry> ScanInstalledGames()
     {
         var results = new List<GameEntry>();
@@ -99,7 +118,9 @@ public sealed class GameLibraryScanner
                             Name = name,
                             InstallDirectory = installDir,
                             ExecutablePath = exe ?? string.Empty,
-                            LauncherSource = "Steam"
+                            LauncherSource = "Steam",
+                            LauncherAppId = string.IsNullOrWhiteSpace(appId) ? null : appId,
+                            LaunchUri = BuildSteamLaunchUri(appId)
                         });
                     }
                     catch { }
@@ -132,6 +153,8 @@ public sealed class GameLibraryScanner
                     var installLoc = root.TryGetProperty("InstallLocation", out var loc) ? loc.GetString() : null;
                     var launchExe = root.TryGetProperty("LaunchExecutable", out var exe) ? exe.GetString() : null;
                     var appName = root.TryGetProperty("AppName", out var id) ? id.GetString() : name;
+                    var catalogNamespace = root.TryGetProperty("CatalogNamespace", out var ns) ? ns.GetString() : null;
+                    var catalogItemId = root.TryGetProperty("CatalogItemId", out var item) ? item.GetString() : null;
 
                     if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(installLoc) || !Directory.Exists(installLoc))
                         continue;
@@ -146,7 +169,9 @@ public sealed class GameLibraryScanner
                         Name = name,
                         InstallDirectory = installLoc,
                         ExecutablePath = fullExe != null && File.Exists(fullExe) ? fullExe : string.Empty,
-                        LauncherSource = "Epic"
+                        LauncherSource = "Epic",
+                        LauncherAppId = appName,
+                        LaunchUri = BuildEpicLaunchUri(catalogNamespace, catalogItemId, appName)
                     });
                 }
                 catch { }

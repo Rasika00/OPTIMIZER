@@ -29,6 +29,44 @@ public sealed class TelemetryMonitor : IDisposable
 
     public bool IsRunning => _session != null;
 
+    public int TargetProcessId => Volatile.Read(ref _targetPid);
+
+    public int CapturedFramesCount
+    {
+        get
+        {
+            lock (_lock)
+                return _frameTimesMs.Count;
+        }
+    }
+
+    /// <summary>
+    /// Atomically retargets the active ETW session to a child or replacement game process
+    /// (for example when a bootstrapper hands off to a <c>*-Win64-Shipping.exe</c> process)
+    /// without restarting the kernel trace session.
+    /// </summary>
+    public void SwitchTargetProcess(int newProcessId, string? gameName = null)
+    {
+        if (_session == null)
+        {
+            string resolvedName;
+            lock (_lock)
+            {
+                resolvedName = !string.IsNullOrWhiteSpace(gameName) ? gameName : _gameName;
+            }
+            StartForProcess(newProcessId, resolvedName);
+            return;
+        }
+
+        lock (_lock)
+        {
+            Volatile.Write(ref _targetPid, newProcessId);
+            if (!string.IsNullOrWhiteSpace(gameName))
+                _gameName = gameName;
+            _lastPresentTimeMs = -1;
+        }
+    }
+
     public void StartForProcess(int processId, string gameName)
     {
         StopAndSummarize();
@@ -36,7 +74,7 @@ public sealed class TelemetryMonitor : IDisposable
         lock (_lock)
         {
             _frameTimesMs.Clear();
-            _targetPid = processId;
+            Volatile.Write(ref _targetPid, processId);
             _gameName = gameName;
             _startedUtc = DateTime.UtcNow;
             _lastPresentTimeMs = -1;
@@ -77,7 +115,7 @@ public sealed class TelemetryMonitor : IDisposable
 
     private void OnDxgiEvent(TraceEvent evt)
     {
-        if (evt.ProcessID != _targetPid)
+        if (evt.ProcessID != Volatile.Read(ref _targetPid))
             return;
 
         // IDXGISwapChain::Present Start (Event ID 42) or Present1 Start (Event ID 55)

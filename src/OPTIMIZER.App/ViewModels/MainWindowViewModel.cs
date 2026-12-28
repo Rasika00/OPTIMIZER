@@ -8,6 +8,7 @@ using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
+using OPTIMIZER.App.Themes;
 using OPTIMIZER.Core.Detection;
 using OPTIMIZER.Core.Hardware;
 using OPTIMIZER.Core.Models;
@@ -23,6 +24,8 @@ public enum NavSection
     ChangesLog,
     SettingsAbout
 }
+
+public sealed record ThemeOption(string Id, string DisplayName, string Description);
 
 public sealed partial class GameItemViewModel : ObservableObject
 {
@@ -71,6 +74,18 @@ public sealed partial class GameItemViewModel : ObservableObject
     private string _resolutionScaleBadge = "Auto";
 
     [ObservableProperty]
+    private string _resolutionScaleShortText = "80%";
+
+    [ObservableProperty]
+    private double _resolutionScaleProgress = 0.80;
+
+    [ObservableProperty]
+    private string _tierShortCode = "LOW";
+
+    [ObservableProperty]
+    private string _targetFpsText = "30";
+
+    [ObservableProperty]
     private string _lastTelemetryBadge = "No telemetry yet";
 
     public GameItemViewModel(GameEntry model, Action onChanged)
@@ -92,16 +107,26 @@ public sealed partial class GameItemViewModel : ObservableObject
         HasBackup = Model.HasBackup;
         CurrentTier = Model.CurrentTier;
         TargetFps = Model.TargetFps is 30 or 60 ? Model.TargetFps : 30;
-        ResolutionScaleBadge = Model.CustomResolutionScalePercent.HasValue
-            ? $"{Model.CustomResolutionScalePercent}% scale"
-            : Model.CurrentTier switch
-            {
-                OptimizationTier.Balanced => "100% scale",
-                OptimizationTier.Low => "80% scale",
-                OptimizationTier.UltraLow => "65% scale",
-                OptimizationTier.Potato => "50% scale",
-                _ => "Auto"
-            };
+        int scalePct = Model.CustomResolutionScalePercent ?? Model.CurrentTier switch
+        {
+            OptimizationTier.Balanced => 100,
+            OptimizationTier.Low => 80,
+            OptimizationTier.UltraLow => 65,
+            OptimizationTier.Potato => 50,
+            _ => 80
+        };
+        ResolutionScaleBadge = $"{scalePct}% scale";
+        ResolutionScaleShortText = $"{scalePct}%";
+        ResolutionScaleProgress = Math.Clamp(scalePct / 100.0, 0.1, 1.0);
+        TargetFpsText = TargetFps.ToString();
+        TierShortCode = Model.CurrentTier switch
+        {
+            OptimizationTier.Balanced => "BAL",
+            OptimizationTier.Low => "LOW",
+            OptimizationTier.UltraLow => "ULO",
+            OptimizationTier.Potato => "POT",
+            _ => "LOW"
+        };
 
         LastTelemetryBadge = Model.LastAverageFps > 0
             ? $"Last: {Model.LastAverageFps:F1} FPS avg • {Model.LastOnePercentLowFps:F1} 1% low"
@@ -121,6 +146,7 @@ public sealed partial class GameItemViewModel : ObservableObject
     {
         if (_initializing) return;
         Model.TargetFps = value;
+        TargetFpsText = value.ToString();
         _onChanged();
     }
 
@@ -141,6 +167,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public OptimizationTier[] AvailableTiers { get; } = Enum.GetValues<OptimizationTier>();
     public int[] AvailableTargetFps { get; } = { 30, 60 };
+    public ThemeOption[] AvailableThemes { get; } =
+    {
+        new(ThemeManager.HydraHud, "HYDRA HUD // Tactical", "Deep obsidian-charcoal, coral vermilion & sage-cream telemetry HUD"),
+        new(ThemeManager.ModernDark, "MODERN DARK // Classic", "Smooth rounded dark gaming interface with cyan & emerald accents")
+    };
 
     public ObservableCollection<GameItemViewModel> Games { get; } = new();
 
@@ -178,21 +209,40 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [ObservableProperty] private string _hagsStatusText = string.Empty;
     [ObservableProperty] private string _gameModeStatusText = string.Empty;
     [ObservableProperty] private string _ownMemoryText = string.Empty;
+    [ObservableProperty] private string _ownMemoryMbBadge = "0 MB";
+    [ObservableProperty] private double _ownMemoryRatio = 0.2;
+    [ObservableProperty] private double _ramUsedRatio = 0.5;
+    [ObservableProperty] private double _vramRatio = 0.4;
+    [ObservableProperty] private double _cpuCoreRatio = 0.5;
+    [ObservableProperty] private string _vramGbBadge = "0G";
+    [ObservableProperty] private string _cpuCoreCountBadge = "0C";
+    [ObservableProperty] private string _ramFreeBadge = "0G";
+    [ObservableProperty] private string _hardwareTierCode = "T2";
+    [ObservableProperty] private string _gameCountText = "00";
 
     // Session & telemetry state
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _isGameRunning;
-    [ObservableProperty] private string _statusBannerText = "Ready — Select a game and click Optimize & Launch";
+    [ObservableProperty] private string _statusBannerText = "READY // SELECT A GAME AND CLICK OPTIMIZE & LAUNCH";
     [ObservableProperty] private string _telemetryAvgFps = "—";
     [ObservableProperty] private string _telemetryOnePercentLow = "—";
+    [ObservableProperty] private double _telemetryAvgFpsValue;
+    [ObservableProperty] private double _telemetryOnePercentLowValue;
+    [ObservableProperty] private double _telemetryGaugeMax = 120.0;
+    [ObservableProperty] private double _telemetryTargetFps = 60.0;
     [ObservableProperty] private string _telemetryVerdict = "Run a game via 'Optimize & Launch' to measure real DXGI FPS & 1% Lows.";
     [ObservableProperty] private string _changesLogContent = string.Empty;
+
+    // Theme selection
+    [ObservableProperty] private ThemeOption _selectedTheme = null!;
+    [ObservableProperty] private string _themeToggleLabel = "HUD: HYDRA";
 
     // Preferences bindings
     [ObservableProperty] private bool _prefSwitchPowerPlan = true;
     [ObservableProperty] private bool _prefEnableGameMode = true;
     [ObservableProperty] private bool _prefBoostPriority = true;
     [ObservableProperty] private bool _prefAutoStepDown = true;
+    [ObservableProperty] private bool _prefLaunchViaStoreClient = true;
     [ObservableProperty] private bool _prefMagpieMinimized = true;
     [ObservableProperty] private bool _prefMagpieAutoClose = true;
 
@@ -217,6 +267,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
             });
         };
 
+        Games.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasNoGames));
+
         LoadHardwareSummary();
         LoadPreferencesIntoUi();
         LoadGames();
@@ -237,6 +289,23 @@ public sealed partial class MainWindowViewModel : ObservableObject
         RecommendedBaselineText = $"Baseline: {hw.RecommendedOptimizationTier} @ {hw.RecommendedTargetFps} FPS";
         HagsStatusText = !hw.IsHagsSupported ? "HAGS: Not Supported" : hw.IsHagsEnabled ? "HAGS: Enabled" : "HAGS: Disabled";
         GameModeStatusText = hw.IsGameModeEnabled ? "Game Mode: Enabled" : "Game Mode: Disabled";
+
+        double effectiveVram = hw.IsIntegratedGpu ? Math.Max(hw.DedicatedVramGb, hw.SharedMemoryGb * 0.5) : hw.DedicatedVramGb;
+        VramRatio = Math.Clamp(effectiveVram / 12.0, 0.12, 1.0);
+        VramGbBadge = $"{hw.DedicatedVramGb:F1}G";
+        CpuCoreRatio = Math.Clamp(hw.PhysicalCores / 16.0, 0.15, 1.0);
+        CpuCoreCountBadge = $"{hw.PhysicalCores}C";
+        RamUsedRatio = hw.TotalRamGb > 0 ? Math.Clamp((hw.TotalRamGb - hw.AvailableRamGb) / hw.TotalRamGb, 0.08, 1.0) : 0.5;
+        RamFreeBadge = $"{hw.AvailableRamGb:F0}G";
+        HardwareTierCode = hw.Tier switch
+        {
+            HardwareTier.IntegratedLowEnd => "T1",
+            HardwareTier.LowEnd => "T2",
+            HardwareTier.MidRange => "T3",
+            HardwareTier.HighEnd => "T4",
+            _ => "T0"
+        };
+        TelemetryTargetFps = SelectedGame?.TargetFps ?? hw.RecommendedTargetFps;
     }
 
     private void LoadPreferencesIntoUi()
@@ -246,8 +315,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
         PrefEnableGameMode = _prefs.EnableWindowsGameMode;
         PrefBoostPriority = _prefs.BoostGamePriority;
         PrefAutoStepDown = _prefs.AutoStepDownOnLowFps;
+        PrefLaunchViaStoreClient = _prefs.LaunchViaStoreClientWhenAvailable;
         PrefMagpieMinimized = _prefs.MagpieLaunchMinimized;
         PrefMagpieAutoClose = _prefs.MagpieAutoCloseOnExit;
+        SelectedTheme = AvailableThemes.FirstOrDefault(t =>
+            string.Equals(t.Id, _prefs.ThemeName, StringComparison.OrdinalIgnoreCase)) ?? AvailableThemes[0];
+        ThemeToggleLabel = SelectedTheme.Id == ThemeManager.HydraHud ? "HUD: HYDRA" : "HUD: CLASSIC";
         _loadingPrefs = false;
     }
 
@@ -258,26 +331,61 @@ public sealed partial class MainWindowViewModel : ObservableObject
         _prefs.EnableWindowsGameMode = PrefEnableGameMode;
         _prefs.BoostGamePriority = PrefBoostPriority;
         _prefs.AutoStepDownOnLowFps = PrefAutoStepDown;
+        _prefs.LaunchViaStoreClientWhenAvailable = PrefLaunchViaStoreClient;
         _prefs.MagpieLaunchMinimized = PrefMagpieMinimized;
         _prefs.MagpieAutoCloseOnExit = PrefMagpieAutoClose;
+        _prefs.ThemeName = SelectedTheme?.Id ?? ThemeManager.HydraHud;
         _coordinator.ConfigManager.SavePreferences(_prefs);
+    }
+
+    partial void OnSelectedThemeChanged(ThemeOption value)
+    {
+        if (value == null) return;
+        ThemeToggleLabel = value.Id == ThemeManager.HydraHud ? "HUD: HYDRA" : "HUD: CLASSIC";
+        if (_loadingPrefs) return;
+        ThemeManager.ApplyTheme(value.Id);
+        SavePreferences();
+        StatusBannerText = $"INTERFACE THEME SWITCHED // {value.DisplayName}";
+    }
+
+    [RelayCommand]
+    private void ToggleTheme()
+    {
+        SelectedTheme = SelectedTheme?.Id == ThemeManager.HydraHud ? AvailableThemes[1] : AvailableThemes[0];
     }
 
     partial void OnPrefSwitchPowerPlanChanged(bool value) => SavePreferences();
     partial void OnPrefEnableGameModeChanged(bool value) => SavePreferences();
     partial void OnPrefBoostPriorityChanged(bool value) => SavePreferences();
     partial void OnPrefAutoStepDownChanged(bool value) => SavePreferences();
+    partial void OnPrefLaunchViaStoreClientChanged(bool value) => SavePreferences();
     partial void OnPrefMagpieMinimizedChanged(bool value) => SavePreferences();
     partial void OnPrefMagpieAutoCloseChanged(bool value) => SavePreferences();
 
     partial void OnSelectedGameChanged(GameItemViewModel? value)
     {
         OnPropertyChanged(nameof(HasSelectedGame));
+        TelemetryTargetFps = value?.TargetFps ?? _coordinator.Hardware.RecommendedTargetFps;
         if (value != null && value.Model.LastAverageFps > 0)
         {
-            TelemetryAvgFps = $"{value.Model.LastAverageFps:F1} FPS";
-            TelemetryOnePercentLow = $"{value.Model.LastOnePercentLowFps:F1} FPS";
+            UpdateTelemetryReadout(value.Model.LastAverageFps, value.Model.LastOnePercentLowFps);
         }
+        else
+        {
+            TelemetryAvgFps = "—";
+            TelemetryOnePercentLow = "—";
+            TelemetryAvgFpsValue = 0;
+            TelemetryOnePercentLowValue = 0;
+        }
+    }
+
+    private void UpdateTelemetryReadout(double avgFps, double onePercentLow)
+    {
+        TelemetryAvgFpsValue = avgFps;
+        TelemetryOnePercentLowValue = onePercentLow;
+        TelemetryAvgFps = $"{avgFps:F1}";
+        TelemetryOnePercentLow = $"{onePercentLow:F1}";
+        TelemetryGaugeMax = Math.Max(120.0, Math.Ceiling(Math.Max(avgFps, TelemetryTargetFps) / 30.0) * 30.0);
     }
 
     private void LoadGames()
@@ -291,17 +399,24 @@ public sealed partial class MainWindowViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(HasNoGames));
+        GameCountText = Games.Count.ToString("D2");
         SelectedGame = Games.FirstOrDefault();
     }
 
     private void PersistGames()
     {
+        GameCountText = Games.Count.ToString("D2");
+        if (SelectedGame != null)
+            TelemetryTargetFps = SelectedGame.TargetFps;
         _coordinator.ConfigManager.SaveGames(Games.Select(g => g.Model));
     }
 
     private void UpdateOwnMemoryReadout()
     {
-        OwnMemoryText = $"OPTIMIZER RAM: {SystemOptimizer.GetOwnWorkingSetMb():F1} MB";
+        double mb = SystemOptimizer.GetOwnWorkingSetMb();
+        OwnMemoryText = $"OPTIMIZER RAM: {mb:F1} MB";
+        OwnMemoryMbBadge = $"{mb:F0} MB";
+        OwnMemoryRatio = Math.Clamp(mb / 50.0, 0.08, 1.0);
     }
 
     [RelayCommand]
@@ -377,14 +492,24 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             var scanned = await Task.Run(() => _scanner.ScanInstalledGames());
             int added = 0;
+            bool metadataUpdated = false;
 
             foreach (var g in scanned)
             {
-                if (Games.Any(existing =>
-                        string.Equals(existing.Id, g.Id, StringComparison.OrdinalIgnoreCase) ||
-                        (!string.IsNullOrWhiteSpace(g.ExecutablePath) &&
-                         string.Equals(existing.ExecutablePath, g.ExecutablePath, StringComparison.OrdinalIgnoreCase))))
+                var existing = Games.FirstOrDefault(e =>
+                    string.Equals(e.Id, g.Id, StringComparison.OrdinalIgnoreCase) ||
+                    (!string.IsNullOrWhiteSpace(g.ExecutablePath) &&
+                     string.Equals(e.ExecutablePath, g.ExecutablePath, StringComparison.OrdinalIgnoreCase)));
+
+                if (existing != null)
                 {
+                    // Backfill launcher URI / AppId metadata for games saved in earlier versions
+                    if (string.IsNullOrWhiteSpace(existing.Model.LaunchUri) && !string.IsNullOrWhiteSpace(g.LaunchUri))
+                    {
+                        existing.Model.LaunchUri = g.LaunchUri;
+                        existing.Model.LauncherAppId ??= g.LauncherAppId;
+                        metadataUpdated = true;
+                    }
                     continue;
                 }
 
@@ -395,7 +520,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 added++;
             }
 
-            if (added > 0)
+            if (added > 0 || metadataUpdated)
             {
                 PersistGames();
                 OnPropertyChanged(nameof(HasNoGames));
@@ -404,7 +529,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
             StatusBannerText = added > 0
                 ? $"Found and added {added} installed game(s)."
-                : "Library scan complete — no new games found. Use 'Add Game (.exe)' for any other game.";
+                : metadataUpdated
+                    ? "Library scan complete — updated store launcher URIs for existing games."
+                    : "Library scan complete — no new games found. Use 'Add Game (.exe)' for any other game.";
         }
         finally
         {
@@ -452,8 +579,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
             if (result.Telemetry != null && result.Telemetry.TotalFrames > 0)
             {
-                TelemetryAvgFps = $"{result.Telemetry.AverageFps:F1} FPS";
-                TelemetryOnePercentLow = $"{result.Telemetry.OnePercentLowFps:F1} FPS";
+                UpdateTelemetryReadout(result.Telemetry.AverageFps, result.Telemetry.OnePercentLowFps);
             }
 
             if (result.Recommendation != null)
